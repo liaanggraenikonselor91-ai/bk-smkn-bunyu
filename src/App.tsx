@@ -442,7 +442,7 @@ export default function App() {
             />
 
             {/* Active Content View */}
-            <main className="flex-1 overflow-x-hidden">
+            <main className="flex-1 w-full min-w-0 overflow-x-hidden">
               {activeTab === 'dashboard' && (
                 <DashboardView
                   siswa={siswaList}

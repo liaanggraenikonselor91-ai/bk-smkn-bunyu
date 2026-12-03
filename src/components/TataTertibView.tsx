@@ -304,20 +304,21 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
   const measureAndFitDocx = React.useCallback(() => {
     const viewport = touchAreaRef.current;
     const container = containerRef.current;
-    if (!viewport || !container) return;
+    if (!viewport || !container || viewport.clientWidth < 50) return;
 
-    const pages = Array.from(container.querySelectorAll('.docx-page, section.docx')) as HTMLElement[];
-    const wrapper = (container.querySelector('.docx-render-wrapper') as HTMLElement | null) || container;
+    const pages = Array.from(container.querySelectorAll('section.docx, .docx-page')) as HTMLElement[];
+    const wrapper = (container.querySelector('.docx-wrapper') as HTMLElement | null) || container;
 
-    const naturalWidth = pages.length > 0
-      ? Math.max(...pages.map(p => p.offsetWidth || p.scrollWidth || 794))
-      : wrapper.scrollWidth || 794;
-    const naturalHeight = wrapper.scrollHeight || container.scrollHeight || 1000;
+    const measuredPageWidth = pages.length > 0
+      ? Math.max(...pages.map(p => Math.max(p.offsetWidth, p.scrollWidth)))
+      : wrapper.scrollWidth;
+    const naturalWidth = measuredPageWidth > 0 ? measuredPageWidth : 794;
+    const naturalHeight = Math.max(wrapper.offsetHeight, wrapper.scrollHeight, container.scrollHeight, 1000);
 
     if (naturalWidth > 0 && naturalHeight > 0) {
       const style = window.getComputedStyle(viewport);
       const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
-      const availableWidth = Math.max(viewport.clientWidth - padX - 4, 180);
+      const availableWidth = Math.max(viewport.clientWidth - padX - 2, 160);
       const nextFit = Math.min(1, availableWidth / naturalWidth);
 
       setNaturalSize({ width: naturalWidth, height: naturalHeight });
@@ -345,7 +346,7 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
           containerRef.current.innerHTML = '';
           try {
             await docx.renderAsync(bytes.buffer, containerRef.current, undefined, {
-              className: 'docx-render-wrapper',
+              className: 'docx',
               inWrapper: true,
               ignoreWidth: false,
               ignoreHeight: false,
@@ -361,17 +362,18 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
             });
 
             if (isMounted) {
-              const pages = containerRef.current.querySelectorAll('.docx-page, section.docx');
+              const pages = containerRef.current.querySelectorAll('section.docx, .docx-page');
               if (pages.length > 0) {
                 setPageCount(pages.length);
               }
+              measureAndFitDocx();
               setLoading(false);
               requestAnimationFrame(() => {
                 if (isMounted) measureAndFitDocx();
               });
               setTimeout(() => {
                 if (isMounted) measureAndFitDocx();
-              }, 120);
+              }, 150);
               return;
             }
           } catch (renderErr) {
@@ -577,11 +579,13 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
       {/* Outer scroll container with native touch scrolling */}
       <div
         ref={touchAreaRef}
-        className={`w-full overflow-x-auto overflow-y-auto p-2 sm:p-6 bg-slate-900/60 overscroll-contain ${
+        className={`w-full overflow-y-auto p-1.5 sm:p-5 bg-slate-900/60 overscroll-contain ${
+          zoomLevel > 100 ? 'overflow-x-auto' : 'overflow-x-hidden'
+        } ${
           isFullscreen ? 'flex-1' : isDraft ? 'max-h-[400px]' : 'max-h-[75vh] sm:max-h-[82vh]'
         }`}
         style={{
-          touchAction: 'pan-x pan-y',
+          touchAction: zoomLevel > 100 ? 'pan-x pan-y' : 'pan-y',
           WebkitOverflowScrolling: 'touch'
         }}
       >
@@ -589,7 +593,7 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
           <div
             className="mx-auto bg-white text-slate-950 rounded-xl p-3 sm:p-10 shadow-2xl border border-slate-300 prose max-w-none w-full mammoth-mobile-doc"
             style={{
-              maxWidth: zoomLevel > 100 ? 'none' : '56rem',
+              maxWidth: zoomLevel > 100 ? 'none' : '100%',
               width: zoomLevel > 100 ? `${zoomLevel}%` : '100%',
               overflowWrap: 'anywhere',
               wordBreak: 'break-word'
@@ -601,8 +605,12 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
             className="mx-auto overflow-hidden"
             style={
               scaledWidth && scaledHeight
-                ? { width: `${scaledWidth}px`, height: `${scaledHeight}px` }
-                : { width: '100%' }
+                ? {
+                    width: `${scaledWidth}px`,
+                    maxWidth: zoomLevel <= 100 ? '100%' : 'none',
+                    height: `${scaledHeight}px`
+                  }
+                : { width: '100%', maxWidth: '100%' }
             }
           >
             <div
@@ -615,7 +623,7 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
                       transform: `scale(${effectiveDocxScale})`,
                       transformOrigin: 'top left'
                     }
-                  : { width: '100%' }
+                  : { width: '100%', overflow: 'hidden' }
               }
             />
           </div>
@@ -623,7 +631,7 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
       </div>
 
       <style>{`
-        .docx-render-wrapper {
+        .docx-wrapper {
           background-color: transparent !important;
           display: flex !important;
           flex-direction: column !important;
@@ -631,9 +639,9 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
           gap: 16px !important;
           padding: 0 !important;
           margin: 0 !important;
+          width: fit-content !important;
         }
-        .docx-render-wrapper > section.docx,
-        .docx-render-wrapper .docx-page {
+        .docx-wrapper > section.docx {
           background-color: #ffffff !important;
           color: #020617 !important;
           box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45) !important;
@@ -642,24 +650,33 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
           border: 1px solid #cbd5e1 !important;
           position: relative !important;
         }
-        .docx-render-wrapper p,
-        .docx-render-wrapper span,
-        .docx-render-wrapper td,
-        .docx-render-wrapper th {
+        section.docx p,
+        section.docx span,
+        section.docx td,
+        section.docx th {
           color: #0f172a !important;
         }
-        .docx-render-wrapper table {
+        section.docx table {
           border-collapse: collapse !important;
         }
+        .mammoth-mobile-doc {
+          box-sizing: border-box !important;
+          max-width: 100% !important;
+          overflow-x: hidden !important;
+        }
+        .mammoth-mobile-doc * {
+          max-width: 100% !important;
+          box-sizing: border-box !important;
+        }
         .mammoth-mobile-doc table {
-          display: block;
-          width: 100%;
-          overflow-x: auto;
+          display: block !important;
+          width: 100% !important;
+          overflow-x: auto !important;
           border-collapse: collapse;
         }
         .mammoth-mobile-doc img {
-          max-width: 100%;
-          height: auto;
+          max-width: 100% !important;
+          height: auto !important;
         }
       `}</style>
     </div>
@@ -839,11 +856,13 @@ const ImageViewer: React.FC<{ fileData: string; fileName: string; isDraft?: bool
       {/* Scrollable touch container without left-edge clipping when zoomed */}
       <div
         ref={touchAreaRef}
-        className={`w-full overflow-x-auto overflow-y-auto p-2 sm:p-4 bg-slate-900/60 overscroll-contain ${
+        className={`w-full overflow-y-auto p-1.5 sm:p-4 bg-slate-900/60 overscroll-contain ${
+          zoomLevel > 100 ? 'overflow-x-auto' : 'overflow-x-hidden'
+        } ${
           isFullscreen ? 'flex-1' : isDraft ? 'max-h-[400px]' : 'max-h-[75vh] sm:max-h-[82vh]'
         }`}
         style={{
-          touchAction: 'pan-x pan-y',
+          touchAction: zoomLevel > 100 ? 'pan-x pan-y' : 'pan-y',
           WebkitOverflowScrolling: 'touch'
         }}
       >
@@ -914,8 +933,8 @@ const PdfPageCanvas: React.FC<{
         canvas.height = Math.floor(hiResViewport.height);
 
         if (fitWidthMode) {
-          canvas.style.width = `${widthPx}px`;
-          canvas.style.maxWidth = '100%';
+          canvas.style.width = '100%';
+          canvas.style.maxWidth = `${widthPx}px`;
           canvas.style.height = 'auto';
         } else {
           canvas.style.width = `${widthPx}px`;
@@ -1001,9 +1020,9 @@ const PdfViewer: React.FC<{
 
     const style = window.getComputedStyle(viewport);
     const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
-    const availableWidth = Math.max(viewport.clientWidth - padX - 4, 180);
+    const availableWidth = Math.max(viewport.clientWidth - padX - 2, 160);
     const computedFit = availableWidth / pageBaseWidth;
-    setFitScale(Math.max(0.35, Math.min(1.6, computedFit)));
+    setFitScale(Math.max(0.1, Math.min(1.6, computedFit)));
   }, []);
 
   useEffect(() => {
@@ -1301,11 +1320,13 @@ const PdfViewer: React.FC<{
       {!loading && pdfDocRef.current && (
         <div
           ref={viewportRef}
-          className={`w-full overflow-y-auto overflow-x-auto p-1.5 sm:p-6 bg-slate-900/60 overscroll-contain ${
+          className={`w-full overflow-y-auto p-1.5 sm:p-5 bg-slate-900/60 overscroll-contain ${
+            zoomPercent > 100 ? 'overflow-x-auto' : 'overflow-x-hidden'
+          } ${
             isFullscreen ? 'flex-1' : isDraft ? 'max-h-[400px]' : 'max-h-[75vh] sm:max-h-[82vh]'
           }`}
           style={{
-            touchAction: 'pan-x pan-y',
+            touchAction: zoomPercent > 100 ? 'pan-x pan-y' : 'pan-y',
             WebkitOverflowScrolling: 'touch'
           }}
         >
@@ -1666,11 +1687,11 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
   };
 
   return (
-    <div className="bg-[#071533]/80 border border-slate-800 rounded-2xl p-2.5 sm:p-6 shadow-xl animate-fade-in space-y-4 sm:space-y-6">
+    <div className="w-full min-w-0 bg-[#071533]/80 border border-slate-800 rounded-2xl p-2 sm:p-6 shadow-xl animate-fade-in space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-800 pb-5">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-lg sm:text-xl font-black text-white flex items-center gap-2">
-            <FileText className="w-5 h-5 text-blue-400" />
+            <FileText className="w-5 h-5 text-blue-400 shrink-0" />
             <span>Tata Tertib & Peraturan Sekolah</span>
           </h2>
           <p className="text-slate-400 text-xs sm:text-sm mt-1">
@@ -1699,7 +1720,7 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`relative border-2 border-dashed rounded-2xl p-2.5 sm:p-6 transition-all duration-300 flex flex-col items-center justify-center text-center ${
+        className={`w-full min-w-0 relative border-2 border-dashed rounded-2xl p-2 sm:p-6 transition-all duration-300 flex flex-col items-center justify-center text-center ${
           isDraggingOver
             ? 'border-amber-400 bg-amber-400/10 scale-[1.01] shadow-2xl shadow-amber-500/20'
             : uploadDraft
@@ -1709,27 +1730,27 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
       >
         {uploadDraft ? (
           /* File Langsung Terlampir & Ditampilkan Real-Time di Dalam Kotak Drag & Drop */
-          <div className="w-full bg-slate-950/90 border border-emerald-500/40 rounded-2xl p-2.5 sm:p-5 shadow-2xl space-y-4 animate-fade-in text-left">
+          <div className="w-full min-w-0 bg-slate-950/90 border border-emerald-500/40 rounded-2xl p-2 sm:p-5 shadow-2xl space-y-4 animate-fade-in text-left">
             <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
                   <CheckCircle2 className="w-6 h-6 text-emerald-400" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30 flex items-center gap-1">
                       <Sparkles className="w-3 h-3" />
                       <span>Terlampir Real-Time</span>
                     </span>
                     {getFileBadge(uploadDraft.fileName)}
                   </div>
-                  <h4 className="text-sm font-black text-white mt-1 truncate max-w-sm sm:max-w-md">
+                  <h4 className="text-sm font-black text-white mt-1 truncate">
                     {uploadDraft.fileName}
                   </h4>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <span className="text-xs font-bold text-slate-400 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800">
                   {uploadDraft.fileSizeFormatted}
                 </span>
@@ -1822,7 +1843,7 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
 
       {/* Dokumen Tab Selector jika ada lebih dari 1 dokumen */}
       {tataTertibList.length > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-800">
+        <div className="w-full min-w-0 flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-800">
           <span className="text-xs font-bold text-slate-400 shrink-0 mr-1 flex items-center gap-1">
             <Layers className="w-3.5 h-3.5" />
             <span>Pilih Dokumen:</span>
@@ -1846,7 +1867,7 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
       )}
 
       {/* SATU-SATUNYA TEMPAT PREVIEW UTAMA DOKUMEN TATIB (Langsung Ditampilkan di Halaman Aplikasi) */}
-      <div id="doc-preview-single" className="space-y-4">
+      <div id="doc-preview-single" className="w-full min-w-0 space-y-4">
         {!activeDoc ? (
           <div className="flex flex-col items-center justify-center py-12 px-4 bg-slate-900/50 rounded-2xl border border-dashed border-slate-700">
             <div className="w-16 h-16 rounded-full bg-slate-800/80 flex items-center justify-center mb-4">
@@ -1858,7 +1879,7 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
             </p>
           </div>
         ) : (
-          <div id={`doc-card-${activeDoc.id}`} className="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 sm:p-6 space-y-3 sm:space-y-4 shadow-2xl">
+          <div id={`doc-card-${activeDoc.id}`} className="w-full min-w-0 bg-slate-900 border border-slate-800 rounded-2xl p-2 sm:p-6 space-y-3 sm:space-y-4 shadow-2xl">
             {/* Header Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 sm:pb-4 border-b border-slate-800">
               <div className="flex items-center gap-3 min-w-0">
@@ -1911,7 +1932,7 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
             </div>
 
             {/* Direct Full Inline View Container */}
-            <div className="w-full bg-slate-950 rounded-xl p-1 sm:p-4 border border-slate-800 flex flex-col items-center justify-center min-h-[300px] overflow-hidden">
+            <div className="w-full min-w-0 bg-slate-950 rounded-xl p-0 sm:p-4 border-0 sm:border border-slate-800 flex flex-col items-center justify-center min-h-[300px] overflow-hidden">
               <LiveDocumentRenderer
                 fileData={activeDoc.fileData}
                 fileName={activeDoc.fileName}
