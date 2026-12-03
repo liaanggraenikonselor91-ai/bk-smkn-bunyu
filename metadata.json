@@ -1,0 +1,6 @@
+{
+  "name": "BK SMK NEGERI 1 BUNYU",
+  "description": "Sistem Informasi Bimbingan dan Konseling Terpadu SMK Negeri 1 Bunyu",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

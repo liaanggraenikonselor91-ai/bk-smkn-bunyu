@@ -1,0 +1,592 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { usePWAUpdate } from './hooks/usePWAUpdate';
+import { SplashScreen } from './components/SplashScreen';
+import { LandingPage } from './components/LandingPage';
+import { Header } from './components/Header';
+import { Sidebar } from './components/Sidebar';
+import { DashboardView } from './components/DashboardView';
+import { DataSiswaView } from './components/DataSiswaView';
+import { AbsenSiswaView } from './components/AbsenSiswaView';
+import { KonselingView } from './components/KonselingView';
+import { JurnalHarianView } from './components/JurnalHarianView';
+import { PenilaianHarianView } from './components/PenilaianHarianView';
+import { KolaborasiView } from './components/KolaborasiView';
+import { AbsensiIbadahView } from './components/AbsensiIbadahView';
+import { AgendaBKView } from './components/AgendaBKView';
+import { InstallModal } from './components/InstallModal';
+import { BackupRestoreModal } from './components/BackupRestoreModal';
+
+import { TataTertibView } from './components/TataTertibView';
+
+import {
+  Siswa,
+  Absensi,
+  Konseling,
+  JurnalHarian,
+  PenilaianHarian,
+  TataTertibDocument,
+  KolaborasiGuru,
+  AbsensiIbadah,
+  AgendaBK,
+  ActiveTab
+} from './types';
+
+import {
+  initDatabase,
+  getAllSiswa,
+  saveSiswa,
+  deleteSiswa,
+  saveSiswaBatch,
+  getAllAbsensi,
+  saveAbsensiBatch,
+  deleteAbsensi,
+  getAllKonseling,
+  saveKonseling,
+  deleteKonseling,
+  getAllJurnal,
+  saveJurnal,
+  deleteJurnal,
+  getAllPenilaian,
+  savePenilaian,
+  deletePenilaian,
+  getAllTataTertib,
+  saveTataTertib,
+  deleteTataTertib,
+  getAllKolaborasi,
+  saveKolaborasi,
+  deleteKolaborasi,
+  getAllAbsensiIbadah,
+  saveAbsensiIbadahBatch,
+  deleteAbsensiIbadah,
+  getAllAgendaBK,
+  saveAgendaBK,
+  deleteAgendaBK,
+  exportDatabaseJSON
+} from './db/indexedDB';
+
+import { exportMultiSheetDatabaseExcel, parseExcelFile } from './utils/excelUtils';
+
+export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
+  const [inMainApp, setInMainApp] = useState(false);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+
+  // Network Online/Offline
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  // Dark Mode
+  const [darkMode, setDarkMode] = useState(() => {
+    return localStorage.getItem('bk_dark_mode') === 'true';
+  });
+
+  // PWA Install Prompt
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [canInstallPWA, setCanInstallPWA] = useState(false);
+
+  // Modals
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Database State
+  const [siswaList, setSiswaList] = useState<Siswa[]>([]);
+  const [absensiList, setAbsensiList] = useState<Absensi[]>([]);
+  const [konselingList, setKonselingList] = useState<Konseling[]>([]);
+  const [jurnalList, setJurnalList] = useState<JurnalHarian[]>([]);
+  const [penilaianList, setPenilaianList] = useState<PenilaianHarian[]>([]);
+  const [tataTertibList, setTataTertibList] = useState<TataTertibDocument[]>([]);
+  const [kolaborasiList, setKolaborasiList] = useState<KolaborasiGuru[]>([]);
+  const [ibadahList, setIbadahList] = useState<AbsensiIbadah[]>([]);
+  const [agendaBKList, setAgendaBKList] = useState<AgendaBK[]>([]);
+
+  // PWA Update Notification Hook
+  const {
+    hasUpdate,
+    isChecking: isCheckingUpdate,
+    isUpdating: isUpdatingApp,
+    checkMessage: updateMessage,
+    handleCheckOrApplyUpdate,
+  } = usePWAUpdate();
+
+  // PWA Install Prompt & Online/Offline Handler
+  useEffect(() => {
+    // Capture beforeinstallprompt
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      setCanInstallPWA(true);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+
+    // Online/Offline Listeners
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Fetch Database Data
+  const loadAllData = useCallback(async () => {
+    const [sw, ab, ks, jr, pn, tt, kl, ib, ag] = await Promise.all([
+      getAllSiswa(),
+      getAllAbsensi(),
+      getAllKonseling(),
+      getAllJurnal(),
+      getAllPenilaian(),
+      getAllTataTertib(),
+      getAllKolaborasi(),
+      getAllAbsensiIbadah(),
+      getAllAgendaBK()
+    ]);
+    setSiswaList(sw);
+    setAbsensiList(ab);
+    setKonselingList(ks);
+    setJurnalList(jr);
+    setPenilaianList(pn);
+    setTataTertibList(tt);
+    setKolaborasiList(kl);
+    setIbadahList(ib);
+    setAgendaBKList(ag);
+  }, []);
+
+  useEffect(() => {
+    async function init() {
+      await initDatabase();
+      await loadAllData();
+    }
+    init();
+  }, [loadAllData]);
+
+  // Dark / Emerald-White Theme Class Handler
+  useEffect(() => {
+    if (darkMode) {
+      document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('theme-emerald-white');
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.add('theme-emerald-white');
+    }
+    localStorage.setItem('bk_dark_mode', String(darkMode));
+  }, [darkMode]);
+
+  // Trigger PWA Installation
+  const handleTriggerPWAInstall = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      console.log('User response to install prompt:', outcome);
+      setDeferredPrompt(null);
+      setCanInstallPWA(false);
+    } else {
+      setIsInstallModalOpen(true);
+    }
+  };
+
+  // Excel Handlers
+  const handleImportExcelFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const parsed = await parseExcelFile(file);
+      if (parsed.siswa.length > 0) await saveSiswaBatch(parsed.siswa);
+      if (parsed.absensi.length > 0) await saveAbsensiBatch(parsed.absensi);
+      if (parsed.konseling.length > 0) {
+        for (const k of parsed.konseling) await saveKonseling(k);
+      }
+      await loadAllData();
+      alert(`Import berhasil! Diimpor ${parsed.siswa.length} data siswa dari file Excel.`);
+    } catch (err) {
+      alert('Gagal mengimpor file Excel. Pastikan format tabel sesuai.');
+    }
+  };
+
+  const handleExportFullExcel = () => {
+    exportMultiSheetDatabaseExcel({
+      siswa: siswaList,
+      absensi: absensiList,
+      konseling: konselingList,
+      jurnal: jurnalList,
+      penilaian: penilaianList
+    });
+  };
+
+  // Tata Tertib Handlers
+  const handleAddTataTertib = async (item: TataTertibDocument) => {
+    setTataTertibList(prev => {
+      const idx = prev.findIndex(x => x.id === item.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = item;
+        return copy;
+      }
+      return [item, ...prev];
+    });
+    await saveTataTertib(item);
+    await loadAllData();
+  };
+
+  const handleDeleteTataTertib = async (id: string) => {
+    setTataTertibList(prev => prev.filter(x => x.id !== id));
+    await deleteTataTertib(id);
+    await loadAllData();
+  };
+
+  // Siswa Handlers
+  const handleAddSiswa = async (item: Siswa) => {
+    setSiswaList(prev => [...prev, item]);
+    await saveSiswa(item);
+    await loadAllData();
+  };
+
+  const handleSaveSiswaBatch = async (items: Siswa[]) => {
+    await saveSiswaBatch(items);
+    await loadAllData();
+  };
+
+  const handleUpdateSiswa = async (item: Siswa) => {
+    setSiswaList(prev => prev.map(x => x.id === item.id ? item : x));
+    await saveSiswa(item);
+    await loadAllData();
+  };
+
+  const handleDeleteSiswa = async (id: string) => {
+    setSiswaList(prev => prev.filter(x => x.id !== id));
+    await deleteSiswa(id);
+    await loadAllData();
+  };
+
+  // Absensi Handlers
+  const handleSaveAbsensiBatch = async (items: Absensi[]) => {
+    await saveAbsensiBatch(items);
+    await loadAllData();
+  };
+
+  const handleDeleteAbsensi = async (id: string) => {
+    setAbsensiList(prev => prev.filter(x => x.id !== id));
+    await deleteAbsensi(id);
+    await loadAllData();
+  };
+
+  // Konseling Handlers
+  const handleAddKonseling = async (item: Konseling) => {
+    setKonselingList(prev => [item, ...prev]);
+    await saveKonseling(item);
+    await loadAllData();
+  };
+
+  const handleUpdateKonseling = async (item: Konseling) => {
+    setKonselingList(prev => prev.map(x => x.id === item.id ? item : x));
+    await saveKonseling(item);
+    await loadAllData();
+  };
+
+  const handleDeleteKonseling = async (id: string) => {
+    setKonselingList(prev => prev.filter(x => x.id !== id));
+    await deleteKonseling(id);
+    await loadAllData();
+  };
+
+  // Jurnal Handlers
+  const handleAddJurnal = async (item: JurnalHarian) => {
+    setJurnalList(prev => [item, ...prev]);
+    await saveJurnal(item);
+    await loadAllData();
+  };
+
+  const handleUpdateJurnal = async (item: JurnalHarian) => {
+    setJurnalList(prev => prev.map(x => x.id === item.id ? item : x));
+    await saveJurnal(item);
+    await loadAllData();
+  };
+
+  const handleDeleteJurnal = async (id: string) => {
+    setJurnalList(prev => prev.filter(x => x.id !== id));
+    await deleteJurnal(id);
+    await loadAllData();
+  };
+
+  // Penilaian Handlers
+  const handleAddPenilaian = async (item: PenilaianHarian) => {
+    setPenilaianList(prev => [item, ...prev]);
+    await savePenilaian(item);
+    await loadAllData();
+  };
+
+  const handleUpdatePenilaian = async (item: PenilaianHarian) => {
+    setPenilaianList(prev => prev.map(x => x.id === item.id ? item : x));
+    await savePenilaian(item);
+    await loadAllData();
+  };
+
+  const handleDeletePenilaian = async (id: string) => {
+    setPenilaianList(prev => prev.filter(x => x.id !== id));
+    await deletePenilaian(id);
+    await loadAllData();
+  };
+
+  // Kolaborasi Handlers
+  const handleSaveKolaborasi = async (item: KolaborasiGuru) => {
+    setKolaborasiList(prev => {
+      const idx = prev.findIndex(x => x.id === item.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = item;
+        return copy;
+      }
+      return [item, ...prev];
+    });
+    await saveKolaborasi(item);
+    await loadAllData();
+  };
+
+  const handleDeleteKolaborasi = async (id: string) => {
+    setKolaborasiList(prev => prev.filter(x => x.id !== id));
+    await deleteKolaborasi(id);
+    await loadAllData();
+  };
+
+  // Absensi Ibadah Handlers
+  const handleSaveIbadahBatch = async (items: AbsensiIbadah[]) => {
+    await saveAbsensiIbadahBatch(items);
+    await loadAllData();
+  };
+
+  const handleDeleteIbadah = async (id: string) => {
+    setIbadahList(prev => prev.filter(x => x.id !== id));
+    await deleteAbsensiIbadah(id);
+    await loadAllData();
+  };
+
+  // Agenda BK Handlers
+  const handleSaveAgendaBK = async (item: AgendaBK) => {
+    setAgendaBKList(prev => {
+      const idx = prev.findIndex(x => x.id === item.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = item;
+        return copy;
+      }
+      return [item, ...prev];
+    });
+    await saveAgendaBK(item);
+    await loadAllData();
+  };
+
+  const handleDeleteAgendaBK = async (id: string) => {
+    setAgendaBKList(prev => prev.filter(x => x.id !== id));
+    await deleteAgendaBK(id);
+    await loadAllData();
+  };
+
+  return (
+    <div className="min-h-screen bg-[#071533] text-slate-100 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-900">
+      {/* 1. Splash Screen (Initial 2 seconds) */}
+      {showSplash && (
+        <SplashScreen onFinish={() => setShowSplash(false)} />
+      )}
+
+      {/* 2. Landing Page or Main Application View */}
+      {!inMainApp ? (
+        <LandingPage
+          onEnterApp={() => setInMainApp(true)}
+          onInstallClick={() => setIsInstallModalOpen(true)}
+          canInstallPWA={canInstallPWA}
+          isOnline={isOnline}
+          hasUpdate={hasUpdate}
+          isCheckingUpdate={isCheckingUpdate}
+          isUpdatingApp={isUpdatingApp}
+          updateMessage={updateMessage}
+          onCheckOrApplyUpdate={handleCheckOrApplyUpdate}
+        />
+      ) : (
+        <div className="flex flex-col min-h-screen">
+          {/* Header */}
+          <Header
+            activeTab={activeTab}
+            onNavigate={(tab) => setActiveTab(tab)}
+            onOpenInstall={() => setIsInstallModalOpen(true)}
+            onOpenBackupModal={() => setIsBackupModalOpen(true)}
+            onGoHome={() => setInMainApp(false)}
+            isOnline={isOnline}
+            darkMode={darkMode}
+            onToggleDarkMode={() => setDarkMode(!darkMode)}
+            onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            hasUpdate={hasUpdate}
+            isUpdatingApp={isUpdatingApp}
+            onCheckOrApplyUpdate={handleCheckOrApplyUpdate}
+          />
+
+          {/* Main Body */}
+          <div className="flex-1 flex flex-col max-w-7xl w-full mx-auto p-4 sm:p-6 pb-16 md:pb-6">
+            {/* Horizontal Navigation & Panel */}
+            <Sidebar
+              activeTab={activeTab}
+              onNavigate={(tab) => setActiveTab(tab)}
+              isMobileOpen={isMobileMenuOpen}
+              onCloseMobile={() => setIsMobileMenuOpen(false)}
+              onOpenInstall={() => setIsInstallModalOpen(true)}
+              onOpenBackupModal={() => setIsBackupModalOpen(true)}
+              onGoHome={() => setInMainApp(false)}
+              isOnline={isOnline}
+              darkMode={darkMode}
+              onToggleDarkMode={() => setDarkMode(!darkMode)}
+            />
+
+            {/* Active Content View */}
+            <main className="flex-1 overflow-x-hidden">
+              {activeTab === 'dashboard' && (
+                <DashboardView
+                  siswa={siswaList}
+                  absensi={absensiList}
+                  konseling={konselingList}
+                  jurnal={jurnalList}
+                  penilaian={penilaianList}
+                  onNavigate={(tab) => setActiveTab(tab)}
+                />
+              )}
+
+              {activeTab === 'tatatertib' && (
+                <TataTertibView
+                  tataTertibList={tataTertibList}
+                  onAddTataTertib={handleAddTataTertib}
+                  onDeleteTataTertib={handleDeleteTataTertib}
+                />
+              )}
+
+              {activeTab === 'siswa' && (
+                <DataSiswaView
+                  siswaList={siswaList}
+                  onAddSiswa={handleAddSiswa}
+                  onAddSiswaBatch={handleSaveSiswaBatch}
+                  onUpdateSiswa={handleUpdateSiswa}
+                  onDeleteSiswa={handleDeleteSiswa}
+                  onImportExcel={handleImportExcelFile}
+                  onExportExcel={handleExportFullExcel}
+                />
+              )}
+
+              {activeTab === 'absensi' && (
+                <AbsenSiswaView
+                  siswaList={siswaList}
+                  absensiList={absensiList}
+                  onSaveAbsensiBatch={handleSaveAbsensiBatch}
+                  onDeleteAbsensi={handleDeleteAbsensi}
+                  onExportExcel={handleExportFullExcel}
+                />
+              )}
+
+              {activeTab === 'absensi_ibadah' && (
+                <AbsensiIbadahView
+                  siswaList={siswaList}
+                  ibadahList={ibadahList}
+                  onSaveIbadahBatch={handleSaveIbadahBatch}
+                  onDeleteIbadah={handleDeleteIbadah}
+                />
+              )}
+
+              {activeTab === 'agenda_bk' && (
+                <AgendaBKView
+                  siswaList={siswaList}
+                  agendaList={agendaBKList}
+                  onSaveAgenda={handleSaveAgendaBK}
+                  onDeleteAgenda={handleDeleteAgendaBK}
+                />
+              )}
+
+              {activeTab === 'konseling' && (
+                <KonselingView
+                  siswaList={siswaList}
+                  konselingList={konselingList}
+                  onAddKonseling={handleAddKonseling}
+                  onUpdateKonseling={handleUpdateKonseling}
+                  onDeleteKonseling={handleDeleteKonseling}
+                  onAddSiswaBatch={handleSaveSiswaBatch}
+                />
+              )}
+
+              {activeTab === 'jurnal' && (
+                <JurnalHarianView
+                  jurnalList={jurnalList}
+                  onAddJurnal={handleAddJurnal}
+                  onUpdateJurnal={handleUpdateJurnal}
+                  onDeleteJurnal={handleDeleteJurnal}
+                />
+              )}
+
+              {activeTab === 'konseling_xi_tpmg' && (
+                <KonselingView
+                  siswaList={siswaList}
+                  konselingList={konselingList}
+                  onAddKonseling={handleAddKonseling}
+                  onUpdateKonseling={handleUpdateKonseling}
+                  onDeleteKonseling={handleDeleteKonseling}
+                  onAddSiswaBatch={handleSaveSiswaBatch}
+                  filterKelas="XI TPMG"
+                  allowClasses={['XI TPMG']}
+                  viewTitle="Bimbingan Konseling XI TPMG"
+                />
+              )}
+
+              {activeTab === 'kolaborasi' && (
+                <KolaborasiView
+                  siswaList={siswaList}
+                  kolaborasiList={kolaborasiList}
+                  onSaveKolaborasi={handleSaveKolaborasi}
+                  onDeleteKolaborasi={handleDeleteKolaborasi}
+                />
+              )}
+
+              {activeTab === 'penilaian' && (
+                <PenilaianHarianView
+                  siswaList={siswaList}
+                  penilaianList={penilaianList}
+                  onAddPenilaian={handleAddPenilaian}
+                  onUpdatePenilaian={handleUpdatePenilaian}
+                  onDeletePenilaian={handleDeletePenilaian}
+                  onExportExcel={handleExportFullExcel}
+                />
+              )}
+            </main>
+          </div>
+        </div>
+      )}
+
+      {/* Global Modals */}
+      <InstallModal
+        isOpen={isInstallModalOpen}
+        onClose={() => setIsInstallModalOpen(false)}
+        deferredPrompt={deferredPrompt}
+        onTriggerInstall={handleTriggerPWAInstall}
+      />
+
+      <BackupRestoreModal
+        isOpen={isBackupModalOpen}
+        onClose={() => setIsBackupModalOpen(false)}
+        onRefreshData={loadAllData}
+      />
+
+      {/* Offline Status Floating Toast Indicator */}
+      {!isOnline && (
+        <div className="fixed bottom-4 left-4 sm:left-auto sm:right-4 z-50 flex items-center gap-3 rounded-2xl bg-amber-500/95 backdrop-blur-md px-4 py-2.5 text-xs font-bold text-slate-950 shadow-2xl border border-amber-300">
+          <span className="relative flex h-3 w-3 shrink-0">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-950 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-3 w-3 bg-slate-900"></span>
+          </span>
+          <div>
+            <div className="font-black tracking-tight">Mode Offline Aktif</div>
+            <div className="text-[10px] text-slate-900/90 font-medium">Aplikasi & database lokal tetap bekerja penuh tanpa kuota/internet</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
