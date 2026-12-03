@@ -193,146 +193,146 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <button
             onClick={() => onNavigate('siswa')}
-            className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
+            className="quick-module-btn flex items-center justify-between p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-amber-400/10 text-amber-400 flex items-center justify-center">
+              <div className="quick-module-icon w-9 h-9 rounded-lg bg-amber-400/15 text-amber-400 flex items-center justify-center shrink-0">
                 <Users className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-white block group-hover:text-amber-300 transition-colors">Data Siswa</span>
-                <span className="text-[11px] text-slate-400">Kelola NIS, Nama, Kelas, & Import Excel</span>
+                <span className="quick-module-title text-xs font-bold text-white block group-hover:text-amber-300 transition-colors">Data Siswa</span>
+                <span className="quick-module-desc text-[11px] text-slate-300">Kelola NIS, Nama, Kelas, & Import Excel</span>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-1 transition-all" />
+            <ArrowRight className="quick-module-arrow w-4 h-4 text-slate-400 group-hover:text-amber-400 group-hover:translate-x-1 transition-all shrink-0" />
           </button>
 
           <button
             onClick={() => onNavigate('absensi')}
-            className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
+            className="quick-module-btn flex items-center justify-between p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+              <div className="quick-module-icon w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
                 <Calendar className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-white block group-hover:text-emerald-300 transition-colors">Absen Siswa</span>
-                <span className="text-[11px] text-slate-400">Rekap harian & bulanan kehadiran</span>
+                <span className="quick-module-title text-xs font-bold text-white block group-hover:text-emerald-300 transition-colors">Absen Siswa</span>
+                <span className="quick-module-desc text-[11px] text-slate-300">Rekap harian & bulanan kehadiran</span>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all" />
+            <ArrowRight className="quick-module-arrow w-4 h-4 text-slate-400 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all shrink-0" />
           </button>
 
           <button
             onClick={() => onNavigate('absensi_ibadah')}
-            className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
+            className="quick-module-btn flex items-center justify-between p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+              <div className="quick-module-icon w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-white block group-hover:text-emerald-300 transition-colors">Absensi Ibadah & IMTAQ</span>
-                <span className="text-[11px] text-slate-400">Tadarus, sholat dhuha, & doa bersama</span>
+                <span className="quick-module-title text-xs font-bold text-white block group-hover:text-emerald-300 transition-colors">Absensi Ibadah & IMTAQ</span>
+                <span className="quick-module-desc text-[11px] text-slate-300">Tadarus, sholat dhuha, & doa bersama</span>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all" />
+            <ArrowRight className="quick-module-arrow w-4 h-4 text-slate-400 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all shrink-0" />
           </button>
 
           <button
             onClick={() => onNavigate('agenda_bk')}
-            className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
+            className="quick-module-btn flex items-center justify-between p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-amber-400/10 text-amber-400 flex items-center justify-center">
+              <div className="quick-module-icon w-9 h-9 rounded-lg bg-amber-400/15 text-amber-400 flex items-center justify-center shrink-0">
                 <CalendarDays className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-white block group-hover:text-amber-300 transition-colors">Agenda & Kalender BK</span>
-                <span className="text-[11px] text-slate-400">Jadwal kegiatan & pemetaan kalender</span>
+                <span className="quick-module-title text-xs font-bold text-white block group-hover:text-amber-300 transition-colors">Agenda & Kalender BK</span>
+                <span className="quick-module-desc text-[11px] text-slate-300">Jadwal kegiatan & pemetaan kalender</span>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-1 transition-all" />
+            <ArrowRight className="quick-module-arrow w-4 h-4 text-slate-400 group-hover:text-amber-400 group-hover:translate-x-1 transition-all shrink-0" />
           </button>
 
           <button
             onClick={() => onNavigate('konseling')}
-            className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
+            className="quick-module-btn flex items-center justify-between p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center">
+              <div className="quick-module-icon w-9 h-9 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
                 <HeartHandshake className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-white block group-hover:text-rose-300 transition-colors">Bimbingan Konseling</span>
-                <span className="text-[11px] text-slate-400">Layanan individu, kelompok, & cetak berita acara</span>
+                <span className="quick-module-title text-xs font-bold text-white block group-hover:text-rose-300 transition-colors">Bimbingan Konseling</span>
+                <span className="quick-module-desc text-[11px] text-slate-300">Layanan individu, kelompok, & cetak berita acara</span>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-rose-400 group-hover:translate-x-1 transition-all" />
+            <ArrowRight className="quick-module-arrow w-4 h-4 text-slate-400 group-hover:text-rose-400 group-hover:translate-x-1 transition-all shrink-0" />
           </button>
 
           <button
             onClick={() => onNavigate('kolaborasi')}
-            className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
+            className="quick-module-btn flex items-center justify-between p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+              <div className="quick-module-icon w-9 h-9 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
                 <UserCheck className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-white block group-hover:text-indigo-300 transition-colors">Kolaborasi Guru</span>
-                <span className="text-[11px] text-slate-400">Kemitraan wali kelas, mapel, & orang tua</span>
+                <span className="quick-module-title text-xs font-bold text-white block group-hover:text-indigo-300 transition-colors">Kolaborasi Guru</span>
+                <span className="quick-module-desc text-[11px] text-slate-300">Kemitraan wali kelas, mapel, & orang tua</span>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-indigo-400 group-hover:translate-x-1 transition-all" />
+            <ArrowRight className="quick-module-arrow w-4 h-4 text-slate-400 group-hover:text-indigo-400 group-hover:translate-x-1 transition-all shrink-0" />
           </button>
 
           <button
             onClick={() => onNavigate('jurnal')}
-            className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
+            className="quick-module-btn flex items-center justify-between p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center">
+              <div className="quick-module-icon w-9 h-9 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">
                 <BookOpen className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-white block group-hover:text-blue-300 transition-colors">Jurnal Harian</span>
-                <span className="text-[11px] text-slate-400">Log operasional harian guru konselor</span>
+                <span className="quick-module-title text-xs font-bold text-white block group-hover:text-blue-300 transition-colors">Jurnal Harian</span>
+                <span className="quick-module-desc text-[11px] text-slate-300">Log operasional harian guru konselor</span>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-blue-400 group-hover:translate-x-1 transition-all" />
+            <ArrowRight className="quick-module-arrow w-4 h-4 text-slate-400 group-hover:text-blue-400 group-hover:translate-x-1 transition-all shrink-0" />
           </button>
 
           <button
             onClick={() => onNavigate('penilaian')}
-            className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
+            className="quick-module-btn flex items-center justify-between p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-yellow-500/10 text-yellow-400 flex items-center justify-center">
+              <div className="quick-module-icon w-9 h-9 rounded-lg bg-yellow-500/15 text-yellow-400 flex items-center justify-center shrink-0">
                 <Award className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-white block group-hover:text-yellow-300 transition-colors">Penilaian Harian</span>
-                <span className="text-[11px] text-slate-400">Skor sikap, etika, & kedisiplinan</span>
+                <span className="quick-module-title text-xs font-bold text-white block group-hover:text-yellow-300 transition-colors">Penilaian Harian</span>
+                <span className="quick-module-desc text-[11px] text-slate-300">Skor sikap, etika, & kedisiplinan</span>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-yellow-400 group-hover:translate-x-1 transition-all" />
+            <ArrowRight className="quick-module-arrow w-4 h-4 text-slate-400 group-hover:text-yellow-400 group-hover:translate-x-1 transition-all shrink-0" />
           </button>
 
           <button
             onClick={() => onNavigate('tatatertib')}
-            className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
+            className="quick-module-btn flex items-center justify-between p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-left group"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-teal-500/10 text-teal-400 flex items-center justify-center">
+              <div className="quick-module-icon w-9 h-9 rounded-lg bg-teal-500/15 text-teal-400 flex items-center justify-center shrink-0">
                 <FileText className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-white block group-hover:text-teal-300 transition-colors">Tata Tertib Siswa</span>
-                <span className="text-[11px] text-slate-400">Aturan, pedoman poin pelanggaran & penghargaan</span>
+                <span className="quick-module-title text-xs font-bold text-white block group-hover:text-teal-300 transition-colors">Tata Tertib Siswa</span>
+                <span className="quick-module-desc text-[11px] text-slate-300">Aturan, pedoman poin pelanggaran & penghargaan</span>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-teal-400 group-hover:translate-x-1 transition-all" />
+            <ArrowRight className="quick-module-arrow w-4 h-4 text-slate-400 group-hover:text-teal-400 group-hover:translate-x-1 transition-all shrink-0" />
           </button>
         </div>
       </div>

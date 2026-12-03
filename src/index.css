@@ -190,6 +190,50 @@ html.theme-emerald-white .divide-slate-800 > :not([hidden]) ~ :not([hidden]) {
   border-color: #e2e8f0 !important;
 }
 
+/* Dashboard Quick Module Buttons (Akses Cepat Modul Layanan BK) */
+html.theme-emerald-white .quick-module-btn {
+  background-color: #f0fdf4 !important;
+  border-color: #a7f3d0 !important;
+  box-shadow: 0 1px 3px rgba(6, 78, 59, 0.06) !important;
+}
+
+html.theme-emerald-white .quick-module-btn:hover {
+  background-color: #dcfce7 !important;
+  border-color: #34d399 !important;
+}
+
+html.theme-emerald-white .quick-module-btn .quick-module-title {
+  color: #0f172a !important;
+}
+
+html.theme-emerald-white .quick-module-btn:hover .quick-module-title {
+  color: #065f46 !important;
+}
+
+html.theme-emerald-white .quick-module-btn .quick-module-desc {
+  color: #334155 !important;
+}
+
+html.theme-emerald-white .quick-module-btn .quick-module-arrow {
+  color: #475569 !important;
+}
+
+html.theme-emerald-white .quick-module-btn:hover .quick-module-arrow {
+  color: #047857 !important;
+}
+
+html.theme-emerald-white .quick-module-btn .quick-module-icon.text-rose-400 {
+  color: #be123c !important;
+}
+
+html.theme-emerald-white .quick-module-btn .quick-module-icon.text-yellow-400 {
+  color: #b45309 !important;
+}
+
+html.theme-emerald-white .quick-module-btn .quick-module-icon.text-teal-400 {
+  color: #0f766e !important;
+}
+
 /* =========================================================
    MOBILE TOUCH RESPONSIVENESS & PERFORMANCE ENHANCEMENTS
    ========================================================= */

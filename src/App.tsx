@@ -426,7 +426,7 @@ export default function App() {
           />
 
           {/* Main Body */}
-          <div className="flex-1 flex flex-col max-w-7xl w-full mx-auto p-4 sm:p-6 pb-16 md:pb-6">
+          <div className="flex-1 flex flex-col max-w-7xl w-full mx-auto p-2.5 sm:p-6 pb-16 md:pb-6">
             {/* Horizontal Navigation & Panel */}
             <Sidebar
               activeTab={activeTab}

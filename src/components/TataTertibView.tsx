@@ -14,7 +14,9 @@ import {
   Eye,
   Layers,
   Sparkles,
-  BookOpen
+  BookOpen,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import * as docx from 'docx-preview';
 import mammoth from 'mammoth';
@@ -98,6 +100,7 @@ function getFileType(fileName: string, fileData: string = ''): 'pdf' | 'word' | 
 
 const DocumentTextReader: React.FC<{ title?: string; text: string; isDraft?: boolean }> = ({ title, text, isDraft = false }) => {
   const [zoomLevel, setZoomLevel] = useState<number>(100);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const currentZoomRef = useRef<number>(100);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -126,7 +129,7 @@ const DocumentTextReader: React.FC<{ title?: string; text: string; isDraft?: boo
       } else if (e.touches.length === 1) {
         const now = Date.now();
         if (now - lastTapTime < 320) {
-          const next = currentZoomRef.current > 120 ? 100 : 150;
+          const next = currentZoomRef.current > 120 ? 100 : 140;
           currentZoomRef.current = next;
           setZoomLevel(next);
           lastTapTime = 0;
@@ -144,7 +147,7 @@ const DocumentTextReader: React.FC<{ title?: string; text: string; isDraft?: boo
           e.touches[0].clientY - e.touches[1].clientY
         );
         const factor = dist / touchStartDist;
-        const target = Math.min(Math.max(pinchStartZoom * factor, 80), 250);
+        const target = Math.min(Math.max(pinchStartZoom * factor, 80), 220);
         currentZoomRef.current = Math.round(target);
         setZoomLevel(Math.round(target));
       }
@@ -171,33 +174,36 @@ const DocumentTextReader: React.FC<{ title?: string; text: string; isDraft?: boo
     };
   }, []);
 
+  const bodyFontRem = (0.85 * zoomLevel) / 100;
+
   return (
     <div
-      ref={containerRef}
-      className={`w-full bg-slate-950 text-slate-100 rounded-xl p-2 sm:p-4 border border-slate-800 shadow-2xl font-sans overflow-y-auto overscroll-contain ${
-        isDraft ? 'max-h-[400px]' : 'max-h-[85vh]'
-      }`}
-      style={{ touchAction: 'pan-x pan-y' }}
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-50 flex flex-col bg-slate-950 text-slate-100 p-2 sm:p-4'
+          : 'w-full flex flex-col bg-slate-950 text-slate-100 rounded-xl border border-slate-800 shadow-2xl font-sans overflow-hidden'
+      }
     >
       {/* Zoom Bar */}
-      <div className="w-full bg-slate-900 border-b border-slate-800 p-2 px-3 rounded-lg mb-3 flex items-center justify-between gap-2 text-slate-200">
+      <div className="w-full bg-slate-900 border-b border-slate-800 p-2 sm:p-3 flex flex-wrap items-center justify-between gap-2 text-slate-200 shrink-0">
         <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>Teks Resmi • Cubit Layar (Pinch) untuk Zoom Teks</span>
+          <BookOpen className="w-3.5 h-3.5 shrink-0" />
+          <span className="sm:hidden">Mode Baca Teks</span>
+          <span className="hidden sm:inline">Teks Resmi • Cubit Layar (Pinch) untuk Zoom Teks</span>
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
-            onClick={() => setZoomLevel(z => Math.max(z - 20, 80))}
+            onClick={() => setZoomLevel(z => Math.max(z - 15, 80))}
             className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white"
             title="Perkecil Font"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
-          <span className="text-xs font-black text-amber-400 min-w-[45px] text-center">{zoomLevel}%</span>
+          <span className="text-xs font-black text-amber-400 min-w-[42px] text-center">{zoomLevel}%</span>
           <button
             type="button"
-            onClick={() => setZoomLevel(z => Math.min(z + 20, 250))}
+            onClick={() => setZoomLevel(z => Math.min(z + 15, 220))}
             className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white"
             title="Perbesar Font"
           >
@@ -207,44 +213,66 @@ const DocumentTextReader: React.FC<{ title?: string; text: string; isDraft?: boo
             <button
               type="button"
               onClick={() => setZoomLevel(100)}
-              className="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold"
+              className="text-[11px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold"
             >
-              Reset 100%
+              Reset
+            </button>
+          )}
+          {!isDraft && (
+            <button
+              type="button"
+              onClick={() => setIsFullscreen(f => !f)}
+              className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold flex items-center gap-1"
+              title={isFullscreen ? 'Tutup Layar Penuh' : 'Buka Mode Baca Layar Penuh'}
+            >
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span>{isFullscreen ? 'Tutup' : 'Layar Penuh'}</span>
             </button>
           )}
         </div>
       </div>
 
       <div
-        className="max-w-4xl mx-auto bg-white text-slate-950 rounded-xl p-6 sm:p-10 shadow-2xl border-2 border-slate-300 transition-all duration-100"
-        style={{ fontSize: `${zoomLevel}%` }}
+        ref={containerRef}
+        className={`w-full overflow-y-auto overflow-x-hidden p-2 sm:p-5 bg-slate-900/60 overscroll-contain ${
+          isFullscreen ? 'flex-1' : isDraft ? 'max-h-[400px]' : 'max-h-[75vh] sm:max-h-[82vh]'
+        }`}
+        style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}
       >
-        {/* Kop Surat Header Resmi SMKN 1 Bunyu */}
-        <div className="border-b-4 border-double border-slate-900 pb-4 mb-6 text-center">
-          <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-slate-800">
-            Pemerintah Provinsi Kalimantan Utara
-          </h3>
-          <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-slate-800">
-            Dinas Pendidikan dan Kebudayaan
-          </h3>
-          <h2 className="text-base sm:text-xl font-black uppercase text-slate-950 tracking-tight mt-1">
-            SMK NEGERI 1 BUNYU
-          </h2>
-          <p className="text-[11px] text-slate-600 font-medium mt-0.5">
-            Jl. Dewa Ruci, Desa Bunyu Selatan, Kec. Bunyu, Kab. Bulungan, Kalimantan Utara | Email: smkn1bunyu@gmail.com
-          </p>
-        </div>
-
-        {title && (
-          <div className="pb-4 mb-6 text-center">
-            <h2 className="text-base sm:text-lg font-black text-slate-950 tracking-wide uppercase underline">
-              {title.replace(/\.[^/.]+$/, "")}
+        <div
+          className="w-full max-w-4xl mx-auto bg-white text-slate-950 rounded-xl p-3.5 sm:p-10 shadow-2xl border border-slate-300 transition-all duration-100 overflow-hidden"
+          style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+        >
+          {/* Kop Surat Header Resmi SMKN 1 Bunyu */}
+          <div className="border-b-4 border-double border-slate-900 pb-3 sm:pb-4 mb-4 sm:mb-6 text-center">
+            <h3 className="text-[10px] sm:text-sm font-extrabold uppercase tracking-wider sm:tracking-widest text-slate-800">
+              Pemerintah Provinsi Kalimantan Utara
+            </h3>
+            <h3 className="text-[10px] sm:text-sm font-extrabold uppercase tracking-wider sm:tracking-widest text-slate-800">
+              Dinas Pendidikan dan Kebudayaan
+            </h3>
+            <h2 className="text-sm sm:text-xl font-black uppercase text-slate-950 tracking-tight mt-1">
+              SMK NEGERI 1 BUNYU
             </h2>
+            <p className="text-[10px] sm:text-[11px] text-slate-600 font-medium mt-0.5 leading-snug">
+              Jl. Dewa Ruci, Desa Bunyu Selatan, Kec. Bunyu, Kab. Bulungan, Kalimantan Utara | Email: smkn1bunyu@gmail.com
+            </p>
           </div>
-        )}
 
-        <div className="prose max-w-none text-slate-950 whitespace-pre-wrap font-sans text-xs sm:text-sm leading-relaxed space-y-3 font-medium">
-          {text}
+          {title && (
+            <div className="pb-3 mb-4 sm:pb-4 sm:mb-6 text-center">
+              <h2 className="text-sm sm:text-lg font-black text-slate-950 tracking-wide uppercase underline break-words">
+                {title.replace(/\.[^/.]+$/, "")}
+              </h2>
+            </div>
+          )}
+
+          <div
+            className="text-slate-950 whitespace-pre-wrap font-sans leading-relaxed space-y-3 font-medium break-words"
+            style={{ fontSize: `${bodyFontRem}rem`, overflowWrap: 'anywhere' }}
+          >
+            {text}
+          </div>
         </div>
       </div>
     </div>
@@ -264,11 +292,38 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
   const [mammothHtml, setMammothHtml] = useState<string | null>(null);
   const [pageCount, setPageCount] = useState<number | null>(null);
   const [zoomLevel, setZoomLevel] = useState<number>(100);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [fitScale, setFitScale] = useState<number>(1);
+  const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
   const currentZoomRef = useRef<number>(100);
 
   useEffect(() => {
     currentZoomRef.current = zoomLevel;
   }, [zoomLevel]);
+
+  const measureAndFitDocx = React.useCallback(() => {
+    const viewport = touchAreaRef.current;
+    const container = containerRef.current;
+    if (!viewport || !container) return;
+
+    const pages = Array.from(container.querySelectorAll('.docx-page, section.docx')) as HTMLElement[];
+    const wrapper = (container.querySelector('.docx-render-wrapper') as HTMLElement | null) || container;
+
+    const naturalWidth = pages.length > 0
+      ? Math.max(...pages.map(p => p.offsetWidth || p.scrollWidth || 794))
+      : wrapper.scrollWidth || 794;
+    const naturalHeight = wrapper.scrollHeight || container.scrollHeight || 1000;
+
+    if (naturalWidth > 0 && naturalHeight > 0) {
+      const style = window.getComputedStyle(viewport);
+      const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const availableWidth = Math.max(viewport.clientWidth - padX - 4, 180);
+      const nextFit = Math.min(1, availableWidth / naturalWidth);
+
+      setNaturalSize({ width: naturalWidth, height: naturalHeight });
+      setFitScale(nextFit);
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -277,6 +332,7 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
         setLoading(true);
         setError(false);
         setMammothHtml(null);
+        setNaturalSize(null);
 
         const base64 = fileData.split(',')[1] || fileData;
         const binaryStr = atob(base64);
@@ -310,6 +366,12 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
                 setPageCount(pages.length);
               }
               setLoading(false);
+              requestAnimationFrame(() => {
+                if (isMounted) measureAndFitDocx();
+              });
+              setTimeout(() => {
+                if (isMounted) measureAndFitDocx();
+              }, 120);
               return;
             }
           } catch (renderErr) {
@@ -340,7 +402,29 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
     return () => {
       isMounted = false;
     };
-  }, [fileData]);
+  }, [fileData, measureAndFitDocx]);
+
+  // Recalculate fitScale when viewport resizes (e.g. Android rotation or Fullscreen toggle)
+  useEffect(() => {
+    const viewport = touchAreaRef.current;
+    if (!viewport || loading || mammothHtml) return;
+
+    const handleResize = () => {
+      measureAndFitDocx();
+    };
+
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+    if (observer) {
+      observer.observe(viewport);
+      if (containerRef.current) observer.observe(containerRef.current);
+    }
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [loading, mammothHtml, isFullscreen, measureAndFitDocx]);
 
   // Touch pinch to zoom for Word documents that preserves zoom level and allows smooth 1-finger scrolling
   useEffect(() => {
@@ -412,26 +496,37 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
     return <DocumentTextReader title={fileName} text={extractedText} isDraft={isDraft} />;
   }
 
+  const effectiveDocxScale = fitScale * (zoomLevel / 100);
+  const scaledWidth = naturalSize ? Math.ceil(naturalSize.width * effectiveDocxScale) : undefined;
+  const scaledHeight = naturalSize ? Math.ceil(naturalSize.height * effectiveDocxScale) : undefined;
+
   return (
-    <div className={`w-full flex flex-col items-center bg-slate-950 rounded-xl border border-slate-800 overflow-hidden shadow-2xl ${isDraft ? 'max-h-[480px]' : ''}`}>
+    <div
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-50 flex flex-col bg-slate-950 overflow-hidden'
+          : `w-full flex flex-col items-center bg-slate-950 rounded-xl border border-slate-800 overflow-hidden shadow-2xl ${isDraft ? 'max-h-[480px]' : ''}`
+      }
+    >
       {/* Header Info Bar with Pinch & Zoom Controls */}
-      <div className="w-full bg-slate-900 border-b border-slate-800 p-3 flex flex-wrap items-center justify-between gap-3 text-slate-200">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-bold px-3 py-1 bg-blue-500/10 text-blue-300 border border-blue-500/20 rounded-lg flex items-center gap-1.5">
-            <FileText className="w-3.5 h-3.5" />
-            <span>Format Microsoft Word (Render Halaman 1:1)</span>
+      <div className="w-full bg-slate-900 border-b border-slate-800 p-2 sm:p-3 flex flex-wrap items-center justify-between gap-2 text-slate-200 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <span className="text-[11px] sm:text-xs font-bold px-2.5 py-1 bg-blue-500/10 text-blue-300 border border-blue-500/20 rounded-lg flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Dokumen Word</span>
+            <span className="hidden sm:inline">Format Microsoft Word (Fit Layar)</span>
           </span>
           {pageCount && (
-            <span className="text-xs font-black px-2.5 py-1 bg-amber-400 text-slate-950 rounded-lg">
-              Total {pageCount} Halaman
+            <span className="text-[11px] sm:text-xs font-black px-2 py-1 bg-amber-400 text-slate-950 rounded-lg">
+              {pageCount} Hal
             </span>
           )}
-          <span className="text-[11px] font-semibold text-slate-400 hidden sm:inline-flex items-center gap-1">
+          <span className="text-[11px] font-semibold text-slate-400 hidden lg:inline-flex items-center gap-1">
             <span>• Cubit layar (pinch) untuk perbesar • Usap 1 jari untuk scroll</span>
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
             onClick={() => setZoomLevel(z => Math.max(z - 20, 70))}
@@ -440,7 +535,7 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
           >
             <ZoomOut className="w-4 h-4" />
           </button>
-          <span className="text-xs font-black text-amber-400 min-w-[45px] text-center">{zoomLevel}%</span>
+          <span className="text-xs font-black text-amber-400 min-w-[42px] text-center">{zoomLevel}%</span>
           <button
             type="button"
             onClick={() => setZoomLevel(z => Math.min(z + 20, 300))}
@@ -453,9 +548,20 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
             <button
               type="button"
               onClick={() => setZoomLevel(100)}
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors"
+              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold transition-colors"
             >
-              Reset 100%
+              Fit
+            </button>
+          )}
+          {!isDraft && (
+            <button
+              type="button"
+              onClick={() => setIsFullscreen(f => !f)}
+              className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold flex items-center gap-1 transition-colors"
+              title={isFullscreen ? 'Tutup Layar Penuh' : 'Buka Mode Baca Layar Penuh'}
+            >
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span>{isFullscreen ? 'Tutup' : 'Layar Penuh'}</span>
             </button>
           )}
         </div>
@@ -464,63 +570,77 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
       {loading && (
         <div className="py-12 flex flex-col items-center justify-center space-y-3 bg-slate-950 w-full">
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-slate-300 text-xs font-bold">Memuat & Menampilkan Lembaran Word Real-Time...</p>
+          <p className="text-slate-300 text-xs font-bold">Memuat & Menyesuaikan Lembaran Word...</p>
         </div>
       )}
 
       {/* Outer scroll container with native touch scrolling */}
       <div
         ref={touchAreaRef}
-        className={`w-full overflow-x-auto overflow-y-auto p-4 sm:p-8 bg-slate-900/60 overscroll-contain ${
-          isDraft ? 'max-h-[400px]' : 'max-h-[85vh]'
+        className={`w-full overflow-x-auto overflow-y-auto p-2 sm:p-6 bg-slate-900/60 overscroll-contain ${
+          isFullscreen ? 'flex-1' : isDraft ? 'max-h-[400px]' : 'max-h-[75vh] sm:max-h-[82vh]'
         }`}
         style={{
           touchAction: 'pan-x pan-y',
           WebkitOverflowScrolling: 'touch'
         }}
       >
-        <div
-          className="transition-transform duration-100 ease-out origin-top flex flex-col items-center mx-auto"
-          style={{
-            transform: `scale(${zoomLevel / 100})`,
-            transformOrigin: 'top center',
-            width: zoomLevel > 100 ? `${zoomLevel}%` : '100%',
-            minWidth: zoomLevel > 100 ? `${zoomLevel}%` : '100%'
-          }}
-        >
-          {mammothHtml && !loading && (
-            <div
-              className="max-w-4xl mx-auto bg-white text-slate-950 rounded-xl p-6 sm:p-10 shadow-2xl border-2 border-slate-300 prose max-w-none w-full"
-              dangerouslySetInnerHTML={{ __html: mammothHtml }}
-            />
-          )}
-
+        {mammothHtml && !loading ? (
           <div
-            ref={containerRef}
-            className={`w-full flex flex-col items-center ${mammothHtml ? 'hidden' : ''}`}
+            className="mx-auto bg-white text-slate-950 rounded-xl p-3 sm:p-10 shadow-2xl border border-slate-300 prose max-w-none w-full mammoth-mobile-doc"
+            style={{
+              maxWidth: zoomLevel > 100 ? 'none' : '56rem',
+              width: zoomLevel > 100 ? `${zoomLevel}%` : '100%',
+              overflowWrap: 'anywhere',
+              wordBreak: 'break-word'
+            }}
+            dangerouslySetInnerHTML={{ __html: mammothHtml }}
           />
-        </div>
+        ) : (
+          <div
+            className="mx-auto overflow-hidden"
+            style={
+              scaledWidth && scaledHeight
+                ? { width: `${scaledWidth}px`, height: `${scaledHeight}px` }
+                : { width: '100%' }
+            }
+          >
+            <div
+              ref={containerRef}
+              className="origin-top-left transition-transform duration-100 ease-out"
+              style={
+                naturalSize
+                  ? {
+                      width: `${naturalSize.width}px`,
+                      transform: `scale(${effectiveDocxScale})`,
+                      transformOrigin: 'top left'
+                    }
+                  : { width: '100%' }
+              }
+            />
+          </div>
+        )}
       </div>
 
       <style>{`
         .docx-render-wrapper {
           background-color: transparent !important;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 20px;
-          width: 100%;
+          display: flex !important;
+          flex-direction: column !important;
+          align-items: center !important;
+          gap: 16px !important;
+          padding: 0 !important;
+          margin: 0 !important;
         }
         .docx-render-wrapper > section.docx,
         .docx-render-wrapper .docx-page {
           background-color: #ffffff !important;
           color: #020617 !important;
-          box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5) !important;
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45) !important;
           border-radius: 4px !important;
-          margin-bottom: 20px !important;
+          margin: 0 !important;
           border: 1px solid #cbd5e1 !important;
           position: relative !important;
-          max-width: 100% !important;
         }
         .docx-render-wrapper p,
         .docx-render-wrapper span,
@@ -531,6 +651,16 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
         .docx-render-wrapper table {
           border-collapse: collapse !important;
         }
+        .mammoth-mobile-doc table {
+          display: block;
+          width: 100%;
+          overflow-x: auto;
+          border-collapse: collapse;
+        }
+        .mammoth-mobile-doc img {
+          max-width: 100%;
+          height: auto;
+        }
       `}</style>
     </div>
   );
@@ -539,12 +669,35 @@ const WordViewer: React.FC<{ fileData: string; fileName: string; extractedText?:
 const ImageViewer: React.FC<{ fileData: string; fileName: string; isDraft?: boolean }> = ({ fileData, fileName, isDraft = false }) => {
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const [rotation, setRotation] = useState<number>(0);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [viewportWidth, setViewportWidth] = useState<number>(0);
   const currentZoomRef = useRef<number>(100);
   const touchAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     currentZoomRef.current = zoomLevel;
   }, [zoomLevel]);
+
+  useEffect(() => {
+    const el = touchAreaRef.current;
+    if (!el) return;
+
+    const updateWidth = () => {
+      const style = window.getComputedStyle(el);
+      const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      setViewportWidth(Math.max(el.clientWidth - padX - 4, 180));
+    };
+
+    updateWidth();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateWidth) : null;
+    if (observer) observer.observe(el);
+    window.addEventListener('resize', updateWidth);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateWidth);
+    };
+  }, [isFullscreen]);
 
   // Touch Pinch-to-Zoom without resetting and with smooth 1-finger vertical & horizontal scrolling
   useEffect(() => {
@@ -579,7 +732,6 @@ const ImageViewer: React.FC<{ fileData: string; fileName: string; isDraft?: bool
 
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length === 2 && isPinchActive && touchStartDist > 0) {
-        // Only prevent browser default whole-page zoom during 2-finger pinch
         e.preventDefault();
         const dist = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
@@ -590,8 +742,6 @@ const ImageViewer: React.FC<{ fileData: string; fileName: string; isDraft?: bool
         currentZoomRef.current = Math.round(target);
         setZoomLevel(Math.round(target));
       }
-      // When 1 finger moves: do NOT call preventDefault!
-      // Native browser scroll handles scroll up, down, left, right perfectly!
     };
 
     const onTouchEnd = (e: TouchEvent) => {
@@ -622,13 +772,20 @@ const ImageViewer: React.FC<{ fileData: string; fileName: string; isDraft?: bool
   };
 
   return (
-    <div className={`w-full flex flex-col items-center bg-slate-950 rounded-xl border border-slate-800 overflow-hidden shadow-2xl ${isDraft ? 'max-h-[480px]' : ''}`}>
-      <div className="w-full bg-slate-900 border-b border-slate-800 p-3 flex flex-wrap items-center justify-between gap-3 text-slate-200">
-        <span className="text-xs font-bold px-3 py-1 bg-amber-500/10 text-amber-300 border border-amber-500/20 rounded-lg flex items-center gap-1.5">
-          <ImageIcon className="w-3.5 h-3.5" />
-          <span>Scan Kop & Stempel (Cubit Layar untuk Zoom • Usap 1 Jari untuk Scroll)</span>
+    <div
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-50 flex flex-col bg-slate-950 overflow-hidden'
+          : `w-full flex flex-col items-center bg-slate-950 rounded-xl border border-slate-800 overflow-hidden shadow-2xl ${isDraft ? 'max-h-[480px]' : ''}`
+      }
+    >
+      <div className="w-full bg-slate-900 border-b border-slate-800 p-2 sm:p-3 flex flex-wrap items-center justify-between gap-2 text-slate-200 shrink-0">
+        <span className="text-[11px] sm:text-xs font-bold px-2.5 py-1 bg-amber-500/10 text-amber-300 border border-amber-500/20 rounded-lg flex items-center gap-1.5">
+          <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+          <span className="sm:hidden">Scan Dokumen</span>
+          <span className="hidden sm:inline">Scan Kop & Stempel (Cubit Layar untuk Zoom • Usap 1 Jari untuk Scroll)</span>
         </span>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
             onClick={() => setRotation(r => (r + 90) % 360)}
@@ -647,7 +804,7 @@ const ImageViewer: React.FC<{ fileData: string; fileName: string; isDraft?: bool
           >
             <ZoomOut className="w-4 h-4" />
           </button>
-          <span className="text-xs font-black text-amber-400 min-w-[45px] text-center">{zoomLevel}%</span>
+          <span className="text-xs font-black text-amber-400 min-w-[42px] text-center">{zoomLevel}%</span>
           <button
             type="button"
             onClick={() => setZoomLevel(z => Math.min(z + 25, 400))}
@@ -660,39 +817,54 @@ const ImageViewer: React.FC<{ fileData: string; fileName: string; isDraft?: bool
             <button
               type="button"
               onClick={handleReset}
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors"
+              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold transition-colors"
             >
-              Reset 100%
+              Fit
+            </button>
+          )}
+          {!isDraft && (
+            <button
+              type="button"
+              onClick={() => setIsFullscreen(f => !f)}
+              className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold flex items-center gap-1 transition-colors"
+              title={isFullscreen ? 'Tutup Layar Penuh' : 'Buka Mode Baca Layar Penuh'}
+            >
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span>{isFullscreen ? 'Tutup' : 'Layar Penuh'}</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Scrollable touch container that natively scrolls up, down, left, right */}
+      {/* Scrollable touch container without left-edge clipping when zoomed */}
       <div
         ref={touchAreaRef}
-        className={`w-full overflow-x-auto overflow-y-auto p-4 flex flex-col items-center justify-start bg-slate-900/60 overscroll-contain ${
-          isDraft ? 'max-h-[400px]' : 'max-h-[85vh]'
+        className={`w-full overflow-x-auto overflow-y-auto p-2 sm:p-4 bg-slate-900/60 overscroll-contain ${
+          isFullscreen ? 'flex-1' : isDraft ? 'max-h-[400px]' : 'max-h-[75vh] sm:max-h-[82vh]'
         }`}
         style={{
           touchAction: 'pan-x pan-y',
           WebkitOverflowScrolling: 'touch'
         }}
       >
-        <img
-          src={fileData}
-          alt={fileName}
-          draggable={false}
-          style={{
-            width: zoomLevel === 100 ? 'auto' : `${zoomLevel}%`,
-            maxWidth: zoomLevel <= 100 ? '100%' : 'none',
-            minWidth: zoomLevel > 100 ? `${zoomLevel}%` : 'auto',
-            transform: rotation ? `rotate(${rotation}deg)` : 'none',
-            imageRendering: '-webkit-optimize-contrast',
-            transition: 'width 0.12s ease-out, transform 0.2s ease-out'
-          }}
-          className="rounded-lg shadow-2xl border-2 border-slate-300 bg-white object-contain mx-auto"
-        />
+        <div className={zoomLevel > 100 ? 'min-w-full w-max flex justify-center' : 'w-full flex justify-center'}>
+          <img
+            src={fileData}
+            alt={fileName}
+            draggable={false}
+            style={{
+              width: zoomLevel > 100
+                ? (viewportWidth > 0 ? `${Math.round(viewportWidth * (zoomLevel / 100))}px` : `${zoomLevel}%`)
+                : `${zoomLevel}%`,
+              maxWidth: zoomLevel <= 100 ? '100%' : 'none',
+              height: 'auto',
+              transform: rotation ? `rotate(${rotation}deg)` : 'none',
+              imageRendering: '-webkit-optimize-contrast',
+              transition: 'width 0.12s ease-out, transform 0.2s ease-out'
+            }}
+            className="rounded-lg shadow-2xl border border-slate-300 bg-white object-contain"
+          />
+        </div>
       </div>
     </div>
   );
@@ -702,7 +874,8 @@ const PdfPageCanvas: React.FC<{
   pdfDoc: pdfjsLib.PDFDocumentProxy;
   pageNumber: number;
   scale: number;
-}> = ({ pdfDoc, pageNumber, scale }) => {
+  fitWidthMode: boolean;
+}> = ({ pdfDoc, pageNumber, scale, fitWidthMode }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderTaskRef = useRef<any>(null);
 
@@ -729,22 +902,26 @@ const PdfPageCanvas: React.FC<{
         context.imageSmoothingEnabled = true;
         context.imageSmoothingQuality = 'high';
 
-        // DPR factor up to 2.5x so rasterized vector text is razor-sharp on mobile Retina/OLED
-        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        // Keep backing resolution >= 2x DPR so fitted mobile text remains crisp and sharp
+        const dpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
         const viewport = page.getViewport({ scale });
         const hiResViewport = page.getViewport({ scale: scale * dpr });
 
         const widthPx = Math.floor(viewport.width);
         const heightPx = Math.floor(viewport.height);
 
-        // High resolution backing buffer
         canvas.width = Math.floor(hiResViewport.width);
         canvas.height = Math.floor(hiResViewport.height);
 
-        // CSS display size matches viewport width exactly so it can grow and scroll horizontally when zoomed!
-        canvas.style.width = `${widthPx}px`;
-        canvas.style.height = `${heightPx}px`;
-        canvas.style.maxWidth = 'none';
+        if (fitWidthMode) {
+          canvas.style.width = `${widthPx}px`;
+          canvas.style.maxWidth = '100%';
+          canvas.style.height = 'auto';
+        } else {
+          canvas.style.width = `${widthPx}px`;
+          canvas.style.height = `${heightPx}px`;
+          canvas.style.maxWidth = 'none';
+        }
 
         const renderContext = {
           canvasContext: context,
@@ -772,11 +949,11 @@ const PdfPageCanvas: React.FC<{
         }
       }
     };
-  }, [pdfDoc, pageNumber, scale]);
+  }, [pdfDoc, pageNumber, scale, fitWidthMode]);
 
   return (
-    <div className="flex flex-col items-center my-3 w-fit mx-auto">
-      <div className="text-xs font-black text-amber-300 bg-slate-900 border border-amber-400/30 px-3.5 py-1 rounded-full mb-2 shadow-md">
+    <div className={`flex flex-col items-center my-2 sm:my-3 mx-auto ${fitWidthMode ? 'w-full max-w-full' : 'w-fit'}`}>
+      <div className="text-[11px] sm:text-xs font-black text-amber-300 bg-slate-900 border border-amber-400/30 px-3 py-0.5 sm:py-1 rounded-full mb-1.5 sm:mb-2 shadow-md">
         Halaman {pageNumber}
       </div>
       <canvas
@@ -786,7 +963,7 @@ const PdfPageCanvas: React.FC<{
           transform: 'translateZ(0)',
           backfaceVisibility: 'hidden'
         }}
-        className="shadow-2xl rounded-lg bg-white border-2 border-slate-300"
+        className="shadow-2xl rounded-lg bg-white border border-slate-300"
       />
     </div>
   );
@@ -798,23 +975,36 @@ const PdfViewer: React.FC<{
   height?: string;
   extractedText?: string;
   isDraft?: boolean;
-}> = ({ fileData, fileName, height = '750px', extractedText, isDraft = false }) => {
+}> = ({ fileData, fileName, extractedText, isDraft = false }) => {
   const [numPages, setNumPages] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [showAllPages, setShowAllPages] = useState<boolean>(true);
-  const [scale, setScale] = useState<number>(isDraft ? 1.0 : 1.3);
+  const [zoomPercent, setZoomPercent] = useState<number>(100);
+  const [fitScale, setFitScale] = useState<number>(1);
+  const [naturalPageWidth, setNaturalPageWidth] = useState<number>(595);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<'canvas' | 'text'>('canvas');
-  
-  // Real-time scale reference that NEVER loses scale on gesture release
-  const currentScaleRef = useRef<number>(isDraft ? 1.0 : 1.3);
+
+  const currentZoomRef = useRef<number>(100);
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    currentScaleRef.current = scale;
-  }, [scale]);
+    currentZoomRef.current = zoomPercent;
+  }, [zoomPercent]);
+
+  const recalculateFitScale = React.useCallback((pageBaseWidth: number) => {
+    const viewport = viewportRef.current;
+    if (!viewport || pageBaseWidth <= 0) return;
+
+    const style = window.getComputedStyle(viewport);
+    const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const availableWidth = Math.max(viewport.clientWidth - padX - 4, 180);
+    const computedFit = availableWidth / pageBaseWidth;
+    setFitScale(Math.max(0.35, Math.min(1.6, computedFit)));
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -841,10 +1031,19 @@ const PdfViewer: React.FC<{
         const pdf = await loadingTask.promise;
         if (!isMounted) return;
 
+        const firstPage = await pdf.getPage(1);
+        if (!isMounted) return;
+
+        const baseViewport = firstPage.getViewport({ scale: 1 });
         pdfDocRef.current = pdf;
+        setNaturalPageWidth(baseViewport.width || 595);
         setNumPages(pdf.numPages);
         setCurrentPage(1);
         setLoading(false);
+
+        requestAnimationFrame(() => {
+          if (isMounted) recalculateFitScale(baseViewport.width || 595);
+        });
       } catch (err) {
         console.warn('PDF.js canvas renderer fallback to structured text reader:', err);
         if (isMounted) {
@@ -859,15 +1058,35 @@ const PdfViewer: React.FC<{
     return () => {
       isMounted = false;
     };
-  }, [fileData]);
+  }, [fileData, recalculateFitScale]);
 
-  // Touch Pinch-to-Zoom Gesture that commits the new scale permanently and allows smooth 1-finger vertical & horizontal scrolling
+  // Keep fitScale synced with Android viewport resizes, orientation changes, and fullscreen transitions
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || loading) return;
+
+    const handleResize = () => {
+      recalculateFitScale(naturalPageWidth);
+    };
+
+    handleResize();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+    if (observer) observer.observe(viewport);
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [loading, naturalPageWidth, isFullscreen, viewMode, recalculateFitScale]);
+
+  // Touch Pinch-to-Zoom Gesture on 100% Fit baseline
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
 
     let touchStartDist = 0;
-    let pinchStartScale = 1.3;
+    let pinchStartZoom = 100;
     let lastTapTime = 0;
     let isPinchActive = false;
 
@@ -878,14 +1097,13 @@ const PdfViewer: React.FC<{
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
-        pinchStartScale = currentScaleRef.current;
+        pinchStartZoom = currentZoomRef.current;
       } else if (e.touches.length === 1) {
-        // Double-tap to quickly toggle between 1.2x and 2.2x
         const now = Date.now();
         if (now - lastTapTime < 320) {
-          const next = currentScaleRef.current > 1.5 ? 1.2 : 2.2;
-          currentScaleRef.current = next;
-          setScale(next);
+          const next = currentZoomRef.current > 125 ? 100 : 175;
+          currentZoomRef.current = next;
+          setZoomPercent(next);
           lastTapTime = 0;
         } else {
           lastTapTime = now;
@@ -895,27 +1113,23 @@ const PdfViewer: React.FC<{
 
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length === 2 && isPinchActive && touchStartDist > 0) {
-        // Prevent default only during 2-finger pinch
         e.preventDefault();
         const dist = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
         const factor = dist / touchStartDist;
-        const newScale = Math.min(Math.max(pinchStartScale * factor, 0.7), 3.5);
-        currentScaleRef.current = Math.round(newScale * 10) / 10;
-        setScale(currentScaleRef.current);
+        const newZoom = Math.round(Math.min(Math.max(pinchStartZoom * factor, 60), 300));
+        currentZoomRef.current = newZoom;
+        setZoomPercent(newZoom);
       }
-      // When e.touches.length === 1, do NOT call preventDefault!
-      // This allows the user to scroll up, down, left, and right natively without any hindrance!
     };
 
     const onTouchEnd = (e: TouchEvent) => {
       if (isPinchActive && e.touches.length < 2) {
         isPinchActive = false;
         touchStartDist = 0;
-        // Permanently preserve the pinch scale! Never reset!
-        setScale(currentScaleRef.current);
+        setZoomPercent(currentZoomRef.current);
       }
     };
 
@@ -930,13 +1144,13 @@ const PdfViewer: React.FC<{
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);
     };
-  }, []);
+  }, [loading, viewMode]);
 
   if (viewMode === 'text' || (error && extractedText)) {
     return (
       <div className="w-full space-y-3">
         {numPages > 0 && (
-          <div className="flex justify-end p-2">
+          <div className="flex justify-end p-1 sm:p-2">
             <button
               type="button"
               onClick={() => setViewMode('canvas')}
@@ -952,54 +1166,61 @@ const PdfViewer: React.FC<{
     );
   }
 
-  const displayScalePercent = Math.round(scale * 100);
+  const effectiveScale = fitScale * (zoomPercent / 100);
 
   return (
-    <div className={`w-full flex flex-col items-center bg-slate-950 rounded-xl border border-slate-800 overflow-hidden shadow-2xl relative ${isDraft ? 'max-h-[480px]' : ''}`}>
+    <div
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-50 flex flex-col bg-slate-950 overflow-hidden'
+          : `w-full flex flex-col items-center bg-slate-950 rounded-xl border border-slate-800 overflow-hidden shadow-2xl relative ${isDraft ? 'max-h-[480px]' : ''}`
+      }
+    >
       {/* Controls Header */}
-      <div className="w-full bg-slate-900 border-b border-slate-800 p-3 flex flex-wrap items-center justify-between gap-3 text-slate-200">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-bold px-3 py-1 bg-amber-500/10 text-amber-300 border border-amber-500/20 rounded-lg flex items-center gap-1.5">
-            <FileText className="w-3.5 h-3.5" />
-            <span>Mode Lembaran PDF 100% Offline</span>
+      <div className="w-full bg-slate-900 border-b border-slate-800 p-2 sm:p-3 flex flex-wrap items-center justify-between gap-2 text-slate-200 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <span className="text-[11px] sm:text-xs font-bold px-2.5 py-1 bg-amber-500/10 text-amber-300 border border-amber-500/20 rounded-lg flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Lembaran PDF</span>
+            <span className="hidden sm:inline">Mode Lembaran PDF 100% Offline</span>
           </span>
 
           {extractedText && (
             <button
               type="button"
               onClick={() => setViewMode('text')}
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold transition-all flex items-center gap-1 shadow border border-slate-700"
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1 shadow border border-slate-700"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>Teks Resmi</span>
+              <span>Mode Teks</span>
             </button>
           )}
 
-          <span className="text-[11px] font-semibold text-slate-400 hidden sm:inline-flex">
+          <span className="text-[11px] font-semibold text-slate-400 hidden lg:inline-flex">
             • Cubit layar (pinch) untuk zoom • Usap 1 jari untuk scroll
           </span>
         </div>
 
         {/* Page & Zoom Controls for Canvas Mode */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           {numPages > 1 && (
-            <div className="flex items-center gap-1 bg-slate-950 px-2 py-1 rounded-lg border border-slate-800 text-xs">
+            <div className="flex items-center gap-1 bg-slate-950 px-1.5 py-1 rounded-lg border border-slate-800 text-[11px] sm:text-xs">
               <button
                 type="button"
                 disabled={currentPage <= 1 || showAllPages}
                 onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
-                className="px-2 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-amber-300 font-bold"
+                className="px-1.5 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-amber-300 font-bold"
               >
                 &lt;
               </button>
-              <span className="text-slate-300 font-bold px-1.5">
-                {showAllPages ? `Semua (${numPages})` : `${currentPage} / ${numPages}`}
+              <span className="text-slate-300 font-bold px-1">
+                {showAllPages ? `Semua (${numPages})` : `${currentPage}/${numPages}`}
               </span>
               <button
                 type="button"
                 disabled={currentPage >= numPages || showAllPages}
                 onClick={() => setCurrentPage(p => Math.min(p + 1, numPages))}
-                className="px-2 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-amber-300 font-bold"
+                className="px-1.5 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-amber-300 font-bold"
               >
                 &gt;
               </button>
@@ -1007,9 +1228,9 @@ const PdfViewer: React.FC<{
               <button
                 type="button"
                 onClick={() => setShowAllPages(s => !s)}
-                className="ml-1 px-2 py-0.5 rounded bg-slate-800 text-[10px] text-amber-400 font-bold hover:bg-slate-700"
+                className="ml-0.5 px-2 py-0.5 rounded bg-slate-800 text-[10px] text-amber-400 font-bold hover:bg-slate-700"
               >
-                {showAllPages ? 'Per Halaman' : 'Lihat Semua'}
+                {showAllPages ? '1 Hal' : 'Semua'}
               </button>
             </div>
           )}
@@ -1018,40 +1239,51 @@ const PdfViewer: React.FC<{
             <button
               type="button"
               onClick={() => {
-                const next = Math.max(Math.round((scale - 0.2) * 10) / 10, 0.7);
-                currentScaleRef.current = next;
-                setScale(next);
+                const next = Math.max(zoomPercent - 20, 60);
+                currentZoomRef.current = next;
+                setZoomPercent(next);
               }}
               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition-colors"
               title="Perkecil Tampilan"
             >
               <ZoomOut className="w-4 h-4" />
             </button>
-            <span className="text-xs font-black text-amber-400 min-w-[45px] text-center">
-              {displayScalePercent}%
+            <span className="text-xs font-black text-amber-400 min-w-[40px] text-center">
+              {zoomPercent}%
             </span>
             <button
               type="button"
               onClick={() => {
-                const next = Math.min(Math.round((scale + 0.2) * 10) / 10, 3.5);
-                currentScaleRef.current = next;
-                setScale(next);
+                const next = Math.min(zoomPercent + 20, 300);
+                currentZoomRef.current = next;
+                setZoomPercent(next);
               }}
               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition-colors"
               title="Perbesar Tampilan"
             >
               <ZoomIn className="w-4 h-4" />
             </button>
-            {scale !== 1.3 && (
+            {zoomPercent !== 100 && (
               <button
                 type="button"
                 onClick={() => {
-                  currentScaleRef.current = 1.3;
-                  setScale(1.3);
+                  currentZoomRef.current = 100;
+                  setZoomPercent(100);
                 }}
-                className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors"
+                className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold transition-colors"
               >
                 Fit
+              </button>
+            )}
+            {!isDraft && (
+              <button
+                type="button"
+                onClick={() => setIsFullscreen(f => !f)}
+                className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold flex items-center gap-1 transition-colors"
+                title={isFullscreen ? 'Tutup Layar Penuh' : 'Buka Mode Baca Layar Penuh'}
+              >
+                {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                <span>{isFullscreen ? 'Tutup' : 'Layar Penuh'}</span>
               </button>
             )}
           </div>
@@ -1065,26 +1297,27 @@ const PdfViewer: React.FC<{
         </div>
       )}
 
-      {/* Canvas Viewport with Touch Scroll Support */}
+      {/* Canvas Viewport with Fit-Width & Touch Scroll Support without left-edge clipping */}
       {!loading && pdfDocRef.current && (
         <div
           ref={viewportRef}
-          className={`w-full overflow-y-auto overflow-x-auto p-3 sm:p-6 flex flex-col items-center bg-slate-900/60 space-y-6 overscroll-contain ${
-            isDraft ? 'max-h-[400px]' : 'max-h-[85vh]'
+          className={`w-full overflow-y-auto overflow-x-auto p-1.5 sm:p-6 bg-slate-900/60 overscroll-contain ${
+            isFullscreen ? 'flex-1' : isDraft ? 'max-h-[400px]' : 'max-h-[75vh] sm:max-h-[82vh]'
           }`}
           style={{
             touchAction: 'pan-x pan-y',
             WebkitOverflowScrolling: 'touch'
           }}
         >
-          <div className="w-full flex flex-col items-center">
+          <div className={zoomPercent > 100 ? 'min-w-full w-max flex flex-col items-center space-y-4 sm:space-y-6 mx-auto' : 'w-full flex flex-col items-center space-y-4 sm:space-y-6 mx-auto'}>
             {showAllPages ? (
               Array.from({ length: numPages }, (_, index) => (
                 <PdfPageCanvas
                   key={`pdf-page-${index + 1}`}
                   pdfDoc={pdfDocRef.current!}
                   pageNumber={index + 1}
-                  scale={scale}
+                  scale={effectiveScale}
+                  fitWidthMode={zoomPercent <= 100}
                 />
               ))
             ) : (
@@ -1092,7 +1325,8 @@ const PdfViewer: React.FC<{
                 key={`pdf-page-${currentPage}`}
                 pdfDoc={pdfDocRef.current!}
                 pageNumber={currentPage}
-                scale={scale}
+                scale={effectiveScale}
+                fitWidthMode={zoomPercent <= 100}
               />
             )}
           </div>
@@ -1432,7 +1666,7 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
   };
 
   return (
-    <div className="bg-[#071533]/80 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl animate-fade-in space-y-6">
+    <div className="bg-[#071533]/80 border border-slate-800 rounded-2xl p-2.5 sm:p-6 shadow-xl animate-fade-in space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-800 pb-5">
         <div>
           <h2 className="text-lg sm:text-xl font-black text-white flex items-center gap-2">
@@ -1465,7 +1699,7 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`relative border-2 border-dashed rounded-2xl p-4 sm:p-6 transition-all duration-300 flex flex-col items-center justify-center text-center ${
+        className={`relative border-2 border-dashed rounded-2xl p-2.5 sm:p-6 transition-all duration-300 flex flex-col items-center justify-center text-center ${
           isDraggingOver
             ? 'border-amber-400 bg-amber-400/10 scale-[1.01] shadow-2xl shadow-amber-500/20'
             : uploadDraft
@@ -1475,7 +1709,7 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
       >
         {uploadDraft ? (
           /* File Langsung Terlampir & Ditampilkan Real-Time di Dalam Kotak Drag & Drop */
-          <div className="w-full bg-slate-950/90 border border-emerald-500/40 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4 animate-fade-in text-left">
+          <div className="w-full bg-slate-950/90 border border-emerald-500/40 rounded-2xl p-2.5 sm:p-5 shadow-2xl space-y-4 animate-fade-in text-left">
             <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
@@ -1624,19 +1858,19 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
             </p>
           </div>
         ) : (
-          <div id={`doc-card-${activeDoc.id}`} className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-4 shadow-2xl">
+          <div id={`doc-card-${activeDoc.id}`} className="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 sm:p-6 space-y-3 sm:space-y-4 shadow-2xl">
             {/* Header Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 sm:pb-4 border-b border-slate-800">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
                   <FileText className="w-5 h-5 text-blue-400" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-base font-extrabold text-white">{activeDoc.fileName}</h3>
+                    <h3 className="text-sm sm:text-base font-extrabold text-white break-words">{activeDoc.fileName}</h3>
                     {getFileBadge(activeDoc.fileName)}
                   </div>
-                  <p className="text-slate-400 text-xs mt-0.5">
+                  <p className="text-slate-400 text-[11px] sm:text-xs mt-0.5">
                     Diunggah: {new Date(activeDoc.uploadedAt).toLocaleDateString('id-ID', {
                       day: 'numeric',
                       month: 'long',
@@ -1677,7 +1911,7 @@ export const TataTertibView: React.FC<TataTertibViewProps> = ({
             </div>
 
             {/* Direct Full Inline View Container */}
-            <div className="w-full bg-slate-950 rounded-xl p-2 sm:p-4 border border-slate-800 flex flex-col items-center justify-center min-h-[350px]">
+            <div className="w-full bg-slate-950 rounded-xl p-1 sm:p-4 border border-slate-800 flex flex-col items-center justify-center min-h-[300px] overflow-hidden">
               <LiveDocumentRenderer
                 fileData={activeDoc.fileData}
                 fileName={activeDoc.fileName}
