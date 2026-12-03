@@ -83,22 +83,99 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           BK SMKN 1 Bunyu • Offline Ready
         </div>
 
-        {/* Logo Konselor Ukuran Besar */}
-        <div className="relative mb-8 group">
-          <div className="absolute -inset-6 rounded-3xl bg-gradient-to-r from-amber-400/30 via-blue-500/30 to-amber-300/30 blur-2xl opacity-70 group-hover:opacity-100 transition-opacity"></div>
-          <div className="relative w-40 h-40 sm:w-48 sm:h-48 md:w-56 md:h-56 rounded-3xl bg-gradient-to-b from-white/15 to-white/5 backdrop-blur-xl p-5 border border-amber-400/40 shadow-2xl flex items-center justify-center transform group-hover:scale-105 transition-transform duration-300">
-            <img
-              src="/logo-konselor.svg"
-              alt="Logo Konselor BK SMKN 1 Bunyu"
-              className="w-full h-full object-contain drop-shadow-2xl"
-            />
+        {/* Logo Sekolah & Logo Konselor Berdampingan dengan Efek 3D */}
+        <div className="relative mb-8 flex items-center justify-center gap-3.5 sm:gap-6 [perspective:1000px]">
+          <div className="absolute -inset-6 rounded-3xl bg-gradient-to-r from-amber-400/25 via-sky-400/25 to-amber-300/25 blur-2xl opacity-75 pointer-events-none"></div>
+
+          {/* Logo Konselor BK */}
+          <div className="relative group hero-logo-3d-left">
+            <div className="relative w-32 h-32 sm:w-44 sm:h-44 md:w-52 md:h-52 rounded-3xl bg-gradient-to-b from-white/20 via-white/10 to-white/5 backdrop-blur-xl p-3 sm:p-4 border border-amber-400/50 flex items-center justify-center transition-transform duration-300 group-hover:scale-105 hero-logo-card-3d">
+              <img
+                src="/logo-konselor.svg"
+                alt="Logo Konselor BK SMKN 1 Bunyu"
+                className="w-full h-full object-contain hero-logo-img-3d"
+              />
+            </div>
+          </div>
+
+          {/* Logo SMK Negeri 1 Bunyu (berdampingan, ukuran disesuaikan mengacu logo konselor) */}
+          <div className="relative group hero-logo-3d-right">
+            <div className="relative w-32 h-32 sm:w-44 sm:h-44 md:w-52 md:h-52 rounded-3xl bg-gradient-to-b from-white/20 via-white/10 to-white/5 backdrop-blur-xl p-3 sm:p-4 border border-amber-400/50 flex items-center justify-center transition-transform duration-300 group-hover:scale-105 hero-logo-card-3d">
+              <img
+                src="/assets/aistudio/14_9e516d2a.png"
+                alt="Logo SMK Negeri 1 Bunyu"
+                className="w-full h-full object-contain hero-logo-img-3d"
+              />
+            </div>
           </div>
         </div>
 
-        {/* Judul */}
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white mb-4 leading-tight">
+        {/* Judul Putih Salju dengan Animasi 3D */}
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight mb-4 leading-tight hero-title-snow-3d">
           BK SMK NEGERI 1 BUNYU
         </h1>
+
+        <style>{`
+          .hero-title-snow-3d {
+            color: #FFFAFA !important;
+            text-shadow:
+              0 1px 0 #e2e8f0,
+              0 2px 0 #cbd5e1,
+              0 3px 0 #94a3b8,
+              0 4px 0 #475569,
+              0 5px 0 #1e293b,
+              0 10px 18px rgba(2, 6, 23, 0.78),
+              0 0 24px rgba(255, 250, 250, 0.38);
+            transform-style: preserve-3d;
+            animation: heroSnowTitle3D 5.5s ease-in-out infinite;
+            will-change: transform;
+          }
+          .hero-logo-card-3d {
+            transform-style: preserve-3d;
+            box-shadow:
+              0 20px 38px -10px rgba(2, 6, 23, 0.8),
+              0 6px 0 rgba(251, 191, 36, 0.22),
+              inset 0 1px 1px rgba(255, 255, 255, 0.35);
+          }
+          .hero-logo-img-3d {
+            transform: translateZ(18px);
+            filter: drop-shadow(0 10px 14px rgba(2, 6, 23, 0.55));
+          }
+          .hero-logo-3d-left {
+            transform-style: preserve-3d;
+            animation: heroLogoLeft3D 6s ease-in-out infinite;
+            will-change: transform;
+          }
+          .hero-logo-3d-right {
+            transform-style: preserve-3d;
+            animation: heroLogoRight3D 6s ease-in-out infinite;
+            will-change: transform;
+          }
+          @keyframes heroSnowTitle3D {
+            0%, 100% {
+              transform: perspective(800px) rotateX(6deg) rotateY(-3deg) translateY(0px);
+            }
+            50% {
+              transform: perspective(800px) rotateX(-4deg) rotateY(3deg) translateY(-5px);
+            }
+          }
+          @keyframes heroLogoLeft3D {
+            0%, 100% {
+              transform: perspective(900px) rotateY(8deg) rotateX(4deg) translateY(0px);
+            }
+            50% {
+              transform: perspective(900px) rotateY(-6deg) rotateX(-3deg) translateY(-7px);
+            }
+          }
+          @keyframes heroLogoRight3D {
+            0%, 100% {
+              transform: perspective(900px) rotateY(-8deg) rotateX(4deg) translateY(-4px);
+            }
+            50% {
+              transform: perspective(900px) rotateY(6deg) rotateX(-3deg) translateY(3px);
+            }
+          }
+        `}</style>
 
         {/* Notifikasi Update Persisten di atas tombol MASUK APLIKASI (tidak hilang sebelum pengguna menekan tombol Cek Update) */}
         {hasUpdate ? (
