@@ -13,7 +13,15 @@ import {
   writeBatch,
   Unsubscribe,
 } from 'firebase/firestore';
-import { signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  User,
+} from 'firebase/auth';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import {
   Absensi,
@@ -315,9 +323,200 @@ function stripCloudMetadata(colName: BKStoreName, docData: Record<string, any>):
   return rest;
 }
 
+export interface SavedUserProfile {
+  uid: string;
+  username: string;
+  nama: string;
+  loginEmail: string;
+  photoURL?: string;
+  lastUsedAt: string;
+}
+
+const SAVED_PROFILES_KEY = 'bk_saved_profiles_v1';
+
+/**
+ * Converts any user-chosen username (including spaces or '@', e.g. "Lia Anggraeni@91")
+ * deterministically into a valid RFC-5322 email identifier for Firebase Auth,
+ * so both HP and Laptop map the exact same username to the same Firebase account.
+ */
+export function usernameToInternalEmail(username: string): string {
+  const normalized = username.trim().toLowerCase().replace(/\s+/g, ' ');
+  const slug = normalized.replace(/[^a-z0-9]/g, '').slice(0, 24) || 'user';
+
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < normalized.length; i++) {
+    const c = normalized.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  const hex1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const hex2 = (h2 >>> 0).toString(16).padStart(8, '0');
+
+  return `u_${slug}_${hex1}${hex2}@bk-smkn1bunyu.app`;
+}
+
+export function getSavedProfiles(): SavedUserProfile[] {
+  try {
+    const raw = localStorage.getItem(SAVED_PROFILES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((p: any) => p && typeof p.uid === 'string' && typeof (p.nama || p.username) === 'string')
+      .map((p: any) => ({
+        uid: p.uid,
+        username: p.username || p.nama || '',
+        nama: p.nama || p.username || 'Pengguna BK',
+        loginEmail: p.loginEmail || p.email || '',
+        photoURL: p.photoURL || '',
+        lastUsedAt: p.lastUsedAt || new Date().toISOString(),
+      }))
+      .filter((p) => Boolean(p.loginEmail));
+  } catch {
+    return [];
+  }
+}
+
+export function upsertSavedProfile(
+  profile: Omit<SavedUserProfile, 'lastUsedAt'>
+): SavedUserProfile[] {
+  const list = getSavedProfiles();
+  const nextItem: SavedUserProfile = {
+    uid: profile.uid,
+    username: profile.username.trim() || profile.nama.trim() || 'Pengguna BK',
+    nama: profile.nama.trim() || profile.username.trim() || 'Pengguna BK',
+    loginEmail: profile.loginEmail.trim(),
+    photoURL: profile.photoURL || '',
+    lastUsedAt: new Date().toISOString(),
+  };
+  const filtered = list.filter(
+    (p) => p.uid !== nextItem.uid && p.loginEmail.toLowerCase() !== nextItem.loginEmail.toLowerCase()
+  );
+  const updated = [nextItem, ...filtered];
+  try {
+    localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify(updated));
+  } catch {
+    // ignore storage errors
+  }
+  return updated;
+}
+
+export function removeSavedProfile(uid: string): SavedUserProfile[] {
+  const updated = getSavedProfiles().filter((p) => p.uid !== uid);
+  try {
+    localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify(updated));
+  } catch {
+    // ignore
+  }
+  return updated;
+}
+
 export async function signInWithGooglePopup(): Promise<User> {
   const result = await signInWithPopup(auth, googleProvider);
+  if (result.user.email) {
+    const nama = result.user.displayName || 'Pengguna BK';
+    upsertSavedProfile({
+      uid: result.user.uid,
+      username: nama,
+      nama,
+      loginEmail: result.user.email,
+      photoURL: result.user.photoURL || '',
+    });
+  }
   return result.user;
+}
+
+export async function registerWithUsernamePassword(
+  username: string,
+  nama: string,
+  password: string
+): Promise<SavedUserProfile> {
+  const cleanUsername = username.trim();
+  const cleanNama = nama.trim();
+  const internalEmail = usernameToInternalEmail(cleanUsername);
+
+  const cred = await createUserWithEmailAndPassword(auth, internalEmail, password);
+  await updateProfile(cred.user, { displayName: cleanNama });
+  await ensureUserProfile(cred.user, cleanNama, cleanUsername);
+
+  const savedProfile: SavedUserProfile = {
+    uid: cred.user.uid,
+    username: cleanUsername,
+    nama: cleanNama,
+    loginEmail: internalEmail,
+    photoURL: cred.user.photoURL || '',
+    lastUsedAt: new Date().toISOString(),
+  };
+  upsertSavedProfile(savedProfile);
+
+  // Sign out immediately after registration so initial dashboard displays only Nama Pengguna and asks for password on click
+  clearCloudMetaCache();
+  await signOut(auth);
+
+  return savedProfile;
+}
+
+export async function signInWithIdentifierPassword(
+  identifierOrEmail: string,
+  password: string,
+  fallbackNama?: string,
+  fallbackUsername?: string
+): Promise<User> {
+  const trimmed = identifierOrEmail.trim();
+  const isInternalEmail = trimmed.endsWith('@bk-smkn1bunyu.app');
+  const primaryEmail = isInternalEmail ? trimmed : usernameToInternalEmail(trimmed);
+
+  let cred;
+  try {
+    cred = await signInWithEmailAndPassword(auth, primaryEmail, password);
+  } catch (err: any) {
+    // Fallback if user entered an actual legacy email address instead of a username
+    if (!isInternalEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      cred = await signInWithEmailAndPassword(auth, trimmed, password);
+    } else {
+      throw err;
+    }
+  }
+
+  let resolvedNama = cred.user.displayName || fallbackNama || '';
+  if (!resolvedNama) {
+    try {
+      const snap = await getDoc(doc(db, 'users', cred.user.uid));
+      if (snap.exists() && typeof snap.data().displayName === 'string') {
+        resolvedNama = snap.data().displayName;
+      }
+    } catch {
+      // ignore fallback lookup error
+    }
+  }
+  if (!resolvedNama) {
+    resolvedNama = fallbackUsername || 'Pengguna BK';
+  }
+  if (!cred.user.displayName && resolvedNama) {
+    try {
+      await updateProfile(cred.user, { displayName: resolvedNama });
+    } catch {
+      // ignore
+    }
+  }
+
+  upsertSavedProfile({
+    uid: cred.user.uid,
+    username: fallbackUsername || (!isInternalEmail ? trimmed : resolvedNama),
+    nama: resolvedNama,
+    loginEmail: cred.user.email || primaryEmail,
+    photoURL: cred.user.photoURL || '',
+  });
+
+  return cred.user;
+}
+
+export async function resetUserPassword(email: string): Promise<void> {
+  const cleanEmail = email.trim();
+  await sendPasswordResetEmail(auth, cleanEmail);
 }
 
 export async function signOutCloud(): Promise<void> {
@@ -325,26 +524,59 @@ export async function signOutCloud(): Promise<void> {
   await signOut(auth);
 }
 
-export async function ensureUserProfile(user: User): Promise<void> {
+export async function ensureUserProfile(
+  user: User,
+  preferredNama?: string,
+  preferredUsername?: string
+): Promise<void> {
   const path = `users/${user.uid}`;
   const ref = doc(db, 'users', user.uid);
+  const existingSaved = getSavedProfiles().find((p) => p.uid === user.uid);
+  const resolvedNama = clamp(
+    preferredNama || user.displayName || existingSaved?.nama || 'Pengguna BK',
+    'Pengguna BK',
+    150
+  );
   try {
     const snap = await getDoc(ref);
     if (snap.exists()) {
       const existingData = snap.data();
+      const finalNama = clamp(
+        preferredNama || user.displayName || existingData.displayName || existingSaved?.nama || 'Pengguna BK',
+        'Pengguna BK',
+        150
+      );
+      if (user.email) {
+        upsertSavedProfile({
+          uid: user.uid,
+          username: preferredUsername || existingSaved?.username || finalNama,
+          nama: finalNama,
+          loginEmail: user.email,
+          photoURL: user.photoURL || '',
+        });
+      }
       await setDoc(ref, {
         uid: user.uid,
-        email: clampNonEmpty(user.email, 'user@bk-smkn1bunyu.local', 254),
-        displayName: clamp(user.displayName, '', 150),
+        email: clampNonEmpty(user.email, 'user@bk-smkn1bunyu.app', 254),
+        displayName: finalNama,
         photoURL: clamp(user.photoURL, '', 1000),
         createdAt: existingData.createdAt || serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
+      if (user.email) {
+        upsertSavedProfile({
+          uid: user.uid,
+          username: preferredUsername || existingSaved?.username || resolvedNama,
+          nama: resolvedNama,
+          loginEmail: user.email,
+          photoURL: user.photoURL || '',
+        });
+      }
       await setDoc(ref, {
         uid: user.uid,
-        email: clampNonEmpty(user.email, 'user@bk-smkn1bunyu.local', 254),
-        displayName: clamp(user.displayName, '', 150),
+        email: clampNonEmpty(user.email, 'user@bk-smkn1bunyu.app', 254),
+        displayName: resolvedNama,
         photoURL: clamp(user.photoURL, '', 1000),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),

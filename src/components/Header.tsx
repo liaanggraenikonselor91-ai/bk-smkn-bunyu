@@ -108,42 +108,35 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* Cloud Sync / Google Account Button */}
+          {/* Cloud Sync / Active User Button (Username only, no email displayed) */}
           {onCloudSignIn && (
             cloudUser ? (
               <button
                 type="button"
                 onClick={onCloudSignOut}
                 className="header-action-btn header-sync-btn px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 text-xs font-bold transition-all flex items-center gap-1.5"
-                title={`Tersinkron ke ${cloudUser.email} — Klik untuk keluar`}
+                title={`Pengguna: ${cloudUser.displayName || 'Pengguna BK'} — Klik untuk kunci/keluar`}
               >
                 {cloudUser.photoURL ? (
                   <img
                     src={cloudUser.photoURL}
-                    alt={cloudUser.displayName || 'Akun'}
+                    alt={cloudUser.displayName || 'Pengguna'}
                     className="w-4 h-4 rounded-full shrink-0"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
                   <Cloud className="w-4 h-4 text-emerald-300" />
                 )}
-                <span className="hidden lg:inline">
-                  {syncStatus === 'syncing' ? 'Sync...' : syncStatus === 'error' ? 'Sync Error' : 'Sinkron Aktif'}
+                <span className="hidden lg:inline max-w-[130px] truncate">
+                  {syncStatus === 'syncing'
+                    ? 'Sync...'
+                    : syncStatus === 'error'
+                    ? 'Sync Error'
+                    : cloudUser.displayName || 'Sinkron Aktif'}
                 </span>
                 <LogOut className="w-3.5 h-3.5 hidden sm:inline opacity-80" />
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onCloudSignIn}
-                disabled={isSigningIn}
-                className="header-action-btn header-sync-btn px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition-all flex items-center gap-1.5 disabled:opacity-70"
-                title="Login Google untuk sinkronisasi otomatis HP & Laptop"
-              >
-                <LogIn className="w-4 h-4" />
-                <span className="hidden md:inline">{isSigningIn ? 'Menghubungkan...' : 'Sinkron HP/Laptop'}</span>
-              </button>
-            )
+            ) : null
           )}
 
           {/* Backup Restore Button */}

@@ -164,43 +164,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
 
             <div className="flex flex-col space-y-2 mb-4">
-              {onCloudSignIn && (
-                cloudUser ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onCloudSignOut?.();
-                      onCloseMobile();
-                    }}
-                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/40"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Cloud className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <div className="text-left min-w-0">
-                        <div className="truncate font-extrabold">
-                          {syncStatus === 'syncing' ? 'Menyinkronkan...' : 'Sinkron Cloud Aktif'}
-                        </div>
-                        <div className="text-[10px] opacity-80 truncate">{cloudUser.email}</div>
+              {onCloudSignIn && cloudUser && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCloudSignOut?.();
+                    onCloseMobile();
+                  }}
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/40"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Cloud className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <div className="text-left min-w-0">
+                      <div className="truncate font-extrabold">
+                        {cloudUser.displayName || 'Pengguna BK'}
+                      </div>
+                      <div className="text-[10px] opacity-80 truncate">
+                        {syncStatus === 'syncing' ? 'Menyinkronkan...' : 'Sinkron Aktif • Ketuk untuk kunci'}
                       </div>
                     </div>
-                    <LogOut className="w-4 h-4 shrink-0" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onCloudSignIn();
-                      onCloseMobile();
-                    }}
-                    disabled={isSigningIn}
-                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/40"
-                  >
-                    <div className="flex items-center gap-3">
-                      <LogIn className="w-4 h-4 text-emerald-400" />
-                      <span>{isSigningIn ? 'Menghubungkan...' : 'Login Google (Sinkron HP/Laptop)'}</span>
-                    </div>
-                  </button>
-                )
+                  </div>
+                  <LogOut className="w-4 h-4 shrink-0" />
+                </button>
               )}
 
               {onOpenBackupModal && (

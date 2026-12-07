@@ -8,7 +8,7 @@ service cloud.firestore {
 
     // Core Authentication & Ownership Helpers
     function isAuthenticated() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null && request.auth.uid is string && request.auth.uid.size() > 0;
     }
 
     function isOwner(userId) {

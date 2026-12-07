@@ -70,10 +70,16 @@ import { Unsubscribe } from 'firebase/firestore';
 import { auth } from './firebase';
 import {
   ensureUserProfile,
+  getSavedProfiles,
   pushLocalDatabaseToCloud,
+  registerWithUsernamePassword,
+  removeSavedProfile,
+  resetUserPassword,
   saveCloudBatch,
   saveCloudDoc,
   deleteCloudDoc,
+  SavedUserProfile,
+  signInWithIdentifierPassword,
   signInWithGooglePopup,
   signOutCloud,
   subscribeUserDatabase,
@@ -121,8 +127,11 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('local');
   const [syncErrorMsg, setSyncErrorMsg] = useState<string | null>(null);
+  const [authSuccessMsg, setAuthSuccessMsg] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [savedProfiles, setSavedProfiles] = useState<SavedUserProfile[]>(() => getSavedProfiles());
   const syncUnsubRef = useRef<Unsubscribe | null>(null);
+  const isRegisteringRef = useRef(false);
 
   // PWA Update Notification Hook
   const {
@@ -194,6 +203,10 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
+      if (isRegisteringRef.current) {
+        return;
+      }
+
       if (syncUnsubRef.current) {
         syncUnsubRef.current();
         syncUnsubRef.current = null;
@@ -214,6 +227,7 @@ export default function App() {
 
       try {
         await ensureUserProfile(user);
+        setSavedProfiles(getSavedProfiles());
         const localSnapshot = await exportDatabaseJSON();
         await pushLocalDatabaseToCloud(user.uid, localSnapshot, false);
 
@@ -261,20 +275,130 @@ export default function App() {
     };
   }, []);
 
+  const mapAuthErrorMessage = (err: any, fallback: string): string => {
+    const code = err?.code || '';
+    switch (code) {
+      case 'auth/email-already-in-use':
+        return 'Username ini sudah terdaftar. Gunakan username lain atau masuk menggunakan akun yang sudah ada.';
+      case 'auth/invalid-email':
+        return 'Format username tidak valid.';
+      case 'auth/weak-password':
+        return 'Password terlalu lemah. Gunakan minimal 6 karakter.';
+      case 'auth/wrong-password':
+      case 'auth/invalid-credential':
+        return 'Username atau password salah. Silakan periksa kembali.';
+      case 'auth/user-not-found':
+        return 'Akun belum terdaftar. Silakan simpan registrasi terlebih dahulu.';
+      case 'auth/too-many-requests':
+        return 'Terlalu banyak percobaan login. Tunggu sebentar lalu coba lagi.';
+      case 'auth/network-request-failed':
+        return 'Koneksi internet diperlukan untuk menyimpan akun baru atau verifikasi password.';
+      case 'auth/popup-blocked':
+        return 'Popup login diblokir browser. Izinkan popup untuk login Google.';
+      default:
+        return fallback;
+    }
+  };
+
+  const handleRegisterUser = async (username: string, nama: string, password: string): Promise<boolean> => {
+    if (isSigningIn) return false;
+    setIsSigningIn(true);
+    setSyncErrorMsg(null);
+    setAuthSuccessMsg(null);
+    isRegisteringRef.current = true;
+    try {
+      await registerWithUsernamePassword(username, nama, password);
+      setSavedProfiles(getSavedProfiles());
+      setCloudUser(null);
+      setSyncStatus('local');
+      setAuthSuccessMsg('Data pengguna berhasil disimpan! Klik nama Anda di bawah lalu masukkan password untuk masuk.');
+      return true;
+    } catch (err: any) {
+      setSyncErrorMsg(mapAuthErrorMessage(err, 'Gagal menyimpan registrasi. Periksa kembali data yang dimasukkan.'));
+      return false;
+    } finally {
+      isRegisteringRef.current = false;
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleUnlockProfile = async (profile: SavedUserProfile, password: string): Promise<boolean> => {
+    if (isSigningIn) return false;
+    setIsSigningIn(true);
+    setSyncErrorMsg(null);
+    setAuthSuccessMsg(null);
+    try {
+      await signInWithIdentifierPassword(profile.loginEmail, password, profile.nama, profile.username);
+      setSavedProfiles(getSavedProfiles());
+      setInMainApp(true);
+      return true;
+    } catch (err: any) {
+      setSyncErrorMsg(mapAuthErrorMessage(err, 'Gagal masuk. Periksa kembali password Anda.'));
+      return false;
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleEmailLogin = async (usernameOrEmail: string, password: string): Promise<boolean> => {
+    if (isSigningIn) return false;
+    setIsSigningIn(true);
+    setSyncErrorMsg(null);
+    setAuthSuccessMsg(null);
+    try {
+      await signInWithIdentifierPassword(usernameOrEmail, password);
+      setSavedProfiles(getSavedProfiles());
+      setInMainApp(true);
+      return true;
+    } catch (err: any) {
+      setSyncErrorMsg(mapAuthErrorMessage(err, 'Gagal masuk. Periksa kembali username dan password Anda.'));
+      return false;
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleRemoveSavedProfile = (uid: string) => {
+    setSavedProfiles(removeSavedProfile(uid));
+  };
+
+  const handleResetPassword = async (email: string, usernameHint?: string): Promise<boolean> => {
+    if (isSigningIn) return false;
+    setIsSigningIn(true);
+    setSyncErrorMsg(null);
+    setAuthSuccessMsg(null);
+    try {
+      await resetUserPassword(email);
+      const label = usernameHint ? ` untuk akun ${usernameHint}` : '';
+      setAuthSuccessMsg(
+        `Link atur ulang password${label} telah dikirim ke email terdaftar. Silakan periksa Kotak Masuk atau folder Spam.`
+      );
+      return true;
+    } catch (err: any) {
+      setSyncErrorMsg(
+        mapAuthErrorMessage(err, 'Gagal mengirim link reset password. Pastikan koneksi internet aktif.')
+      );
+      return false;
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
   const handleCloudSignIn = async () => {
     if (isSigningIn) return;
     setIsSigningIn(true);
     setSyncErrorMsg(null);
+    setAuthSuccessMsg(null);
     try {
       await signInWithGooglePopup();
+      setSavedProfiles(getSavedProfiles());
+      setInMainApp(true);
     } catch (err: any) {
       const code = err?.code || '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setSyncErrorMsg(null);
-      } else if (code === 'auth/popup-blocked') {
-        setSyncErrorMsg('Popup login diblokir browser. Izinkan popup untuk login Google.');
       } else {
-        setSyncErrorMsg('Gagal login dengan Google. Pastikan internet aktif.');
+        setSyncErrorMsg(mapAuthErrorMessage(err, 'Gagal login dengan Google. Pastikan internet aktif.'));
       }
     } finally {
       setIsSigningIn(false);
@@ -289,6 +413,8 @@ export default function App() {
     await signOutCloud();
     setSyncStatus('local');
     setSyncErrorMsg(null);
+    setAuthSuccessMsg(null);
+    setInMainApp(false);
   };
 
   // Dark / Emerald-White Theme Class Handler
@@ -551,7 +677,7 @@ export default function App() {
       )}
 
       {/* 2. Landing Page or Main Application View */}
-      {!inMainApp ? (
+      {!inMainApp || !cloudUser ? (
         <LandingPage
           onEnterApp={() => setInMainApp(true)}
           onInstallClick={() => setIsInstallModalOpen(true)}
@@ -567,8 +693,19 @@ export default function App() {
           syncStatus={syncStatus}
           isSigningIn={isSigningIn}
           syncErrorMsg={syncErrorMsg}
+          authSuccessMsg={authSuccessMsg}
+          savedProfiles={savedProfiles}
+          onRegisterUser={handleRegisterUser}
+          onUnlockProfile={handleUnlockProfile}
+          onEmailLogin={handleEmailLogin}
+          onResetPassword={handleResetPassword}
+          onRemoveSavedProfile={handleRemoveSavedProfile}
           onCloudSignIn={handleCloudSignIn}
           onCloudSignOut={handleCloudSignOut}
+          onClearAuthFeedback={() => {
+            setSyncErrorMsg(null);
+            setAuthSuccessMsg(null);
+          }}
         />
       ) : (
         <div className="flex flex-col min-h-screen">

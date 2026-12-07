@@ -1,7 +1,28 @@
-import React from 'react';
-import { Download, ArrowRight, Wifi, WifiOff, CheckCircle2, RefreshCw, BellRing, Cloud, CloudOff, LogIn, LogOut } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Download,
+  ArrowRight,
+  Wifi,
+  WifiOff,
+  CheckCircle2,
+  RefreshCw,
+  BellRing,
+  Cloud,
+  LogIn,
+  LogOut,
+  UserPlus,
+  Lock,
+  User as UserIcon,
+  BadgeCheck,
+  Save,
+  Eye,
+  EyeOff,
+  Trash2,
+  KeyRound,
+} from 'lucide-react';
 import { User } from 'firebase/auth';
 import type { CloudSyncStatus } from '../App';
+import type { SavedUserProfile } from '../services/firestoreSync';
 
 interface LandingPageProps {
   onEnterApp: () => void;
@@ -18,8 +39,16 @@ interface LandingPageProps {
   syncStatus?: CloudSyncStatus;
   isSigningIn?: boolean;
   syncErrorMsg?: string | null;
+  authSuccessMsg?: string | null;
+  savedProfiles?: SavedUserProfile[];
+  onRegisterUser?: (username: string, email: string, password: string) => Promise<boolean>;
+  onUnlockProfile?: (profile: SavedUserProfile, password: string) => Promise<boolean>;
+  onEmailLogin?: (email: string, password: string) => Promise<boolean>;
+  onResetPassword?: (email: string, usernameHint?: string) => Promise<boolean>;
+  onRemoveSavedProfile?: (uid: string) => void;
   onCloudSignIn?: () => void;
   onCloudSignOut?: () => void;
+  onClearAuthFeedback?: () => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
@@ -37,9 +66,116 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   syncStatus = 'local',
   isSigningIn = false,
   syncErrorMsg = null,
+  authSuccessMsg = null,
+  savedProfiles = [],
+  onRegisterUser,
+  onUnlockProfile,
+  onEmailLogin,
+  onResetPassword,
+  onRemoveSavedProfile,
   onCloudSignIn,
   onCloudSignOut,
+  onClearAuthFeedback,
 }) => {
+  const [authView, setAuthView] = useState<'profiles' | 'register' | 'login'>(() =>
+    savedProfiles.length > 0 ? 'profiles' : 'register'
+  );
+  const [selectedProfileUid, setSelectedProfileUid] = useState<string | null>(
+    savedProfiles[0]?.uid || null
+  );
+
+  // Form states
+  const [regUsername, setRegUsername] = useState('');
+  const [regNama, setRegNama] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [unlockPassword, setUnlockPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showUnlockPassword, setShowUnlockPassword] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (savedProfiles.length === 0 && authView === 'profiles') {
+      setAuthView('register');
+    } else if (savedProfiles.length > 0 && !savedProfiles.some((p) => p.uid === selectedProfileUid)) {
+      setSelectedProfileUid(savedProfiles[0].uid);
+    }
+  }, [savedProfiles, authView, selectedProfileUid]);
+
+  const switchAuthView = (nextView: 'profiles' | 'register' | 'login') => {
+    setAuthView(nextView);
+    setLocalError(null);
+    onClearAuthFeedback?.();
+  };
+
+  const handleSubmitRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalError(null);
+    if (regUsername.trim().length < 3) {
+      setLocalError('Username minimal 3 karakter.');
+      return;
+    }
+    if (regNama.trim().length < 2) {
+      setLocalError('Nama minimal 2 karakter.');
+      return;
+    }
+    if (regPassword.length < 6) {
+      setLocalError('Password minimal 6 karakter.');
+      return;
+    }
+    if (!onRegisterUser) return;
+    const ok = await onRegisterUser(regUsername, regNama, regPassword);
+    if (ok) {
+      setRegUsername('');
+      setRegNama('');
+      setRegPassword('');
+      setUnlockPassword('');
+      setAuthView('profiles');
+    }
+  };
+
+  const handleSubmitUnlock = async (e: React.FormEvent, profile: SavedUserProfile) => {
+    e.preventDefault();
+    setLocalError(null);
+    if (!unlockPassword) {
+      setLocalError('Masukkan password Anda terlebih dahulu.');
+      return;
+    }
+    if (!onUnlockProfile) return;
+    const ok = await onUnlockProfile(profile, unlockPassword);
+    if (ok) {
+      setUnlockPassword('');
+    }
+  };
+
+  const handleSubmitLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalError(null);
+    if (!loginIdentifier.trim() || !loginPassword) {
+      setLocalError('Masukkan username dan password dengan benar.');
+      return;
+    }
+    if (!onEmailLogin) return;
+    const ok = await onEmailLogin(loginIdentifier, loginPassword);
+    if (ok) {
+      setLoginPassword('');
+    }
+  };
+
+  const handleForgotPasswordProfile = async (profile: SavedUserProfile) => {
+    setLocalError(null);
+    onClearAuthFeedback?.();
+    if (!onResetPassword) return;
+    await onResetPassword(profile.loginEmail, profile.nama);
+  };
+
+  const activeUsername =
+    cloudUser?.displayName ||
+    savedProfiles.find((p) => p.uid === cloudUser?.uid)?.nama ||
+    'Pengguna BK';
+  const displayedError = localError || syncErrorMsg;
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-800/75 via-emerald-600/65 to-teal-700/70 backdrop-blur-xl text-slate-100 flex flex-col justify-between selection:bg-amber-400 selection:text-slate-900 relative overflow-hidden">
       {/* Background ambient lighting effects */}
@@ -238,18 +374,452 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <p className="mb-8"></p>
         )}
 
-        {/* Action Buttons */}
+        {/* Action & Auth Gate Section */}
         <div className="flex flex-col items-center justify-center gap-3 w-full max-w-md">
-          {/* Tombol Utama */}
-          <button
-            onClick={onEnterApp}
-            className="w-full sm:w-auto min-w-[240px] px-8 py-4 rounded-xl text-base font-extrabold bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-xl shadow-amber-500/20 hover:shadow-amber-500/40 transition-all flex items-center justify-center gap-2 group active:scale-95"
-          >
-            <span>MASUK APLIKASI</span>
-            <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-          </button>
+          {!authReady ? (
+            <div className="w-full p-4 rounded-2xl bg-slate-950/60 border border-emerald-200/30 backdrop-blur-md text-xs text-emerald-100 font-semibold">
+              Memeriksa sesi pengguna...
+            </div>
+          ) : cloudUser ? (
+            <>
+              {/* Signed-in User Card (Username only, no email displayed) */}
+              <div className="w-full p-3.5 rounded-2xl bg-slate-950/65 border border-emerald-200/35 backdrop-blur-md shadow-xl text-left">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {cloudUser.photoURL ? (
+                      <img
+                        src={cloudUser.photoURL}
+                        alt={activeUsername}
+                        className="w-10 h-10 rounded-full border-2 border-emerald-300/70 shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 font-black text-sm flex items-center justify-center shrink-0 shadow">
+                        {activeUsername.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase tracking-wider font-bold text-emerald-200/80">
+                        Pengguna Aktif
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-extrabold text-white truncate">
+                          {activeUsername}
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                          syncStatus === 'synced'
+                            ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/40'
+                            : syncStatus === 'syncing'
+                            ? 'bg-amber-500/30 text-amber-200 border border-amber-400/40'
+                            : 'bg-rose-500/30 text-rose-200 border border-rose-400/40'
+                        }`}>
+                          {syncStatus === 'synced'
+                            ? 'Sinkron Aktif'
+                            : syncStatus === 'syncing'
+                            ? 'Menyinkronkan...'
+                            : 'Mode Lokal'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  {onCloudSignOut && (
+                    <button
+                      type="button"
+                      onClick={onCloudSignOut}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800/85 hover:bg-slate-700 text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 shrink-0 border border-slate-600/60"
+                      title="Kunci akun / ganti pengguna"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Kunci</span>
+                    </button>
+                  )}
+                </div>
+              </div>
 
-          {/* Tombol Cek Update tepat di bawah tulisan MASUK APLIKASI */}
+              {/* Tombol Utama */}
+              <button
+                onClick={onEnterApp}
+                className="w-full px-8 py-4 rounded-xl text-base font-extrabold bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-xl shadow-amber-500/20 hover:shadow-amber-500/40 transition-all flex items-center justify-center gap-2 group active:scale-95"
+              >
+                <span>MASUK APLIKASI</span>
+                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              </button>
+            </>
+          ) : (
+            /* Registration / Saved Username Profile Selector / Password Login */
+            <div className="w-full p-4 sm:p-5 rounded-2xl bg-slate-950/75 border border-emerald-200/35 backdrop-blur-xl shadow-2xl text-left">
+              {authSuccessMsg && (
+                <div className="mb-3 p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-100 text-xs font-semibold flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+                  <span>{authSuccessMsg}</span>
+                </div>
+              )}
+
+              {displayedError && (
+                <div className="mb-3 p-2.5 rounded-xl bg-rose-500/20 border border-rose-400/50 text-rose-100 text-xs font-semibold">
+                  {displayedError}
+                </div>
+              )}
+
+              {/* VIEW 1: SAVED PROFILE CARDS (SHOWS ONLY NAMA PENGGUNA, NO EMAIL) */}
+              {authView === 'profiles' && savedProfiles.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
+                        <UserIcon className="w-4 h-4 text-amber-300" />
+                        <span>Pilih Pengguna</span>
+                      </h2>
+                      <p className="text-[11px] text-emerald-100/80 mt-0.5">
+                        Klik nama Anda lalu masukkan password untuk masuk ke aplikasi.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {savedProfiles.map((profile) => {
+                      const isSelected = selectedProfileUid === profile.uid;
+                      const isLegacyEmailAccount = !profile.loginEmail.endsWith('@bk-smkn1bunyu.app');
+                      return (
+                        <div
+                          key={profile.uid}
+                          className={`rounded-xl border transition-all ${
+                            isSelected
+                              ? 'bg-slate-900/95 border-amber-400/70 shadow-lg'
+                              : 'bg-slate-900/60 border-slate-700/70 hover:border-emerald-300/50'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between p-3 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedProfileUid(isSelected ? null : profile.uid);
+                                setUnlockPassword('');
+                                setLocalError(null);
+                                onClearAuthFeedback?.();
+                              }}
+                              className="flex-1 flex items-center gap-3 text-left min-w-0"
+                            >
+                              {profile.photoURL ? (
+                                <img
+                                  src={profile.photoURL}
+                                  alt={profile.nama}
+                                  className="w-10 h-10 rounded-full border border-amber-300/60 shrink-0"
+                                  referrerPolicy="no-referrer"
+                                />
+                              ) : (
+                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-amber-500 text-slate-950 font-black text-sm flex items-center justify-center shrink-0 shadow">
+                                  {profile.nama.charAt(0).toUpperCase()}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-sm font-extrabold text-white truncate">
+                                  {profile.nama}
+                                </div>
+                                <div className="text-[11px] text-emerald-200/80 flex items-center gap-1">
+                                  <Lock className="w-3 h-3 text-amber-300" />
+                                  <span>{isSelected ? 'Masukkan password di bawah' : 'Ketuk untuk masuk'}</span>
+                                </div>
+                              </div>
+                            </button>
+
+                            {onRemoveSavedProfile && (
+                              <button
+                                type="button"
+                                onClick={() => onRemoveSavedProfile(profile.uid)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/15 transition-colors shrink-0"
+                                title="Hapus nama pengguna dari perangkat ini"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+
+                          {isSelected && (
+                            <form
+                              onSubmit={(e) => handleSubmitUnlock(e, profile)}
+                              className="px-3 pb-3 pt-1 border-t border-slate-800 space-y-2.5"
+                            >
+                              <div className="relative">
+                                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                <input
+                                  type={showUnlockPassword ? 'text' : 'password'}
+                                  value={unlockPassword}
+                                  onChange={(e) => setUnlockPassword(e.target.value)}
+                                  placeholder={`Masukkan password ${profile.nama}`}
+                                  autoFocus
+                                  className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-amber-400 text-xs text-white placeholder-slate-400 outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowUnlockPassword((prev) => !prev)}
+                                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                                >
+                                  {showUnlockPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                </button>
+                              </div>
+                              <button
+                                type="submit"
+                                disabled={isSigningIn}
+                                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold text-xs shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-70"
+                              >
+                                <KeyRound className="w-4 h-4" />
+                                <span>{isSigningIn ? 'Memverifikasi...' : 'MASUK APLIKASI'}</span>
+                              </button>
+                              {isLegacyEmailAccount && onResetPassword && (
+                                <div className="text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleForgotPasswordProfile(profile)}
+                                    disabled={isSigningIn}
+                                    className="text-[11px] font-semibold text-emerald-200 hover:text-amber-300 transition-colors disabled:opacity-60"
+                                  >
+                                    Lupa Password?
+                                  </button>
+                                </div>
+                              )}
+                            </form>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => switchAuthView('register')}
+                      className="text-amber-300 hover:text-amber-200 font-bold inline-flex items-center gap-1"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>Registrasi Akun Baru</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchAuthView('login')}
+                      className="text-emerald-200 hover:text-white font-semibold"
+                    >
+                      Masuk Akun Lain (Perangkat Baru)
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* VIEW 2: REGISTRATION FORM (USERNAME, NAMA, PASSWORD — NO EMAIL REQUIRED) */}
+              {authView === 'register' && (
+                <form onSubmit={handleSubmitRegister} className="space-y-3">
+                  <div>
+                    <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
+                      <UserPlus className="w-4 h-4 text-amber-300" />
+                      <span>Registrasi Pengguna</span>
+                    </h2>
+                    <p className="text-[11px] text-emerald-100/80 mt-0.5">
+                      Isi username, nama, dan password tanpa perlu memasukkan alamat email.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-100 mb-1">
+                      Username
+                    </label>
+                    <div className="relative">
+                      <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={regUsername}
+                        onChange={(e) => setRegUsername(e.target.value)}
+                        placeholder="Contoh: Lia Anggraeni@91"
+                        required
+                        className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-amber-400 text-xs text-white placeholder-slate-400 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-100 mb-1">
+                      Nama
+                    </label>
+                    <div className="relative">
+                      <BadgeCheck className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={regNama}
+                        onChange={(e) => setRegNama(e.target.value)}
+                        placeholder="Contoh: Lia Anggraeni"
+                        required
+                        className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-amber-400 text-xs text-white placeholder-slate-400 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-100 mb-1">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type={showRegPassword ? 'text' : 'password'}
+                        value={regPassword}
+                        onChange={(e) => setRegPassword(e.target.value)}
+                        placeholder="Minimal 6 karakter"
+                        required
+                        minLength={6}
+                        className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-amber-400 text-xs text-white placeholder-slate-400 outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRegPassword((prev) => !prev)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                      >
+                        {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSigningIn}
+                    className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold text-xs shadow-xl flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-70"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{isSigningIn ? 'Menyimpan Data...' : 'SIMPAN DATA'}</span>
+                  </button>
+
+                  <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    {savedProfiles.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => switchAuthView('profiles')}
+                        className="text-amber-300 hover:text-amber-200 font-bold"
+                      >
+                        ← Pilih Pengguna Tersimpan
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => switchAuthView('login')}
+                        className="text-emerald-200 hover:text-white font-semibold"
+                      >
+                        Sudah punya akun? Masuk
+                      </button>
+                    )}
+
+                    {onCloudSignIn && (
+                      <button
+                        type="button"
+                        onClick={onCloudSignIn}
+                        disabled={isSigningIn}
+                        className="text-white hover:text-amber-200 font-bold inline-flex items-center gap-1"
+                      >
+                        <Cloud className="w-3.5 h-3.5 text-emerald-300" />
+                        <span>Login Google</span>
+                      </button>
+                    )}
+                  </div>
+                </form>
+              )}
+
+              {/* VIEW 3: LOGIN WITH USERNAME & PASSWORD (FOR SECOND DEVICE) */}
+              {authView === 'login' && (
+                <form onSubmit={handleSubmitLogin} className="space-y-3">
+                  <div>
+                    <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
+                      <LogIn className="w-4 h-4 text-emerald-300" />
+                      <span>Masuk Akun Terdaftar</span>
+                    </h2>
+                    <p className="text-[11px] text-emerald-100/80 mt-0.5">
+                      Masukkan username dan password yang telah disimpan untuk menyinkronkan perangkat ini.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-100 mb-1">
+                      Username
+                    </label>
+                    <div className="relative">
+                      <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={loginIdentifier}
+                        onChange={(e) => setLoginIdentifier(e.target.value)}
+                        placeholder="Contoh: Lia Anggraeni@91"
+                        required
+                        className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-amber-400 text-xs text-white placeholder-slate-400 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-100 mb-1">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type={showLoginPassword ? 'text' : 'password'}
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        placeholder="Masukkan password Anda"
+                        required
+                        className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-amber-400 text-xs text-white placeholder-slate-400 outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowLoginPassword((prev) => !prev)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                      >
+                        {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSigningIn}
+                    className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold text-xs shadow-xl flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-70"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    <span>{isSigningIn ? 'Memeriksa...' : 'MASUK APLIKASI'}</span>
+                  </button>
+
+                  <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    {savedProfiles.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => switchAuthView('profiles')}
+                        className="text-amber-300 hover:text-amber-200 font-bold"
+                      >
+                        ← Pilih Pengguna Tersimpan
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => switchAuthView('register')}
+                        className="text-amber-300 hover:text-amber-200 font-bold"
+                      >
+                        ← Daftar Akun Baru
+                      </button>
+                    )}
+
+                    {onCloudSignIn && (
+                      <button
+                        type="button"
+                        onClick={onCloudSignIn}
+                        disabled={isSigningIn}
+                        className="text-white hover:text-amber-200 font-bold inline-flex items-center gap-1"
+                      >
+                        <Cloud className="w-3.5 h-3.5 text-emerald-300" />
+                        <span>Login Google</span>
+                      </button>
+                    )}
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+
+          {/* Tombol Cek Update tepat di bawah area masuk */}
           <button
             type="button"
             onClick={onCheckOrApplyUpdate}
@@ -285,91 +855,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <p className="text-xs font-medium text-emerald-300 mt-1">
               {updateMessage}
             </p>
-          )}
-
-          {/* Panel Sinkronisasi Cloud HP & Laptop */}
-          {authReady && onCloudSignIn && (
-            <div className="w-full mt-3 p-3.5 rounded-2xl bg-slate-950/60 border border-emerald-200/30 backdrop-blur-md shadow-xl text-left">
-              {cloudUser ? (
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {cloudUser.photoURL ? (
-                      <img
-                        src={cloudUser.photoURL}
-                        alt={cloudUser.displayName || 'Akun Google'}
-                        className="w-9 h-9 rounded-full border border-emerald-300/60 shrink-0"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <div className="w-9 h-9 rounded-full bg-emerald-500/30 border border-emerald-300/60 flex items-center justify-center shrink-0">
-                        <Cloud className="w-4 h-4 text-emerald-200" />
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-extrabold text-white truncate">
-                          {cloudUser.displayName || 'Akun Google Terhubung'}
-                        </span>
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                          syncStatus === 'synced'
-                            ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/40'
-                            : syncStatus === 'syncing'
-                            ? 'bg-amber-500/30 text-amber-200 border border-amber-400/40'
-                            : 'bg-rose-500/30 text-rose-200 border border-rose-400/40'
-                        }`}>
-                          {syncStatus === 'synced'
-                            ? 'Sinkron Aktif'
-                            : syncStatus === 'syncing'
-                            ? 'Menyinkronkan...'
-                            : 'Tertunda'}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-emerald-100/80 truncate">
-                        {cloudUser.email}
-                      </p>
-                    </div>
-                  </div>
-                  {onCloudSignOut && (
-                    <button
-                      type="button"
-                      onClick={onCloudSignOut}
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 shrink-0 border border-slate-600/60"
-                      title="Putuskan Sinkronisasi Cloud"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>Keluar</span>
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-100">
-                      <CloudOff className="w-4 h-4 text-amber-300 shrink-0" />
-                      <span>Sinkronisasi HP & Laptop</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={onCloudSignIn}
-                      disabled={isSigningIn}
-                      className="px-3 py-1.5 rounded-xl bg-white text-slate-900 hover:bg-emerald-50 text-xs font-extrabold shadow-md inline-flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-70 shrink-0"
-                    >
-                      <LogIn className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>{isSigningIn ? 'Menghubungkan...' : 'Login Google'}</span>
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-emerald-50/85 leading-relaxed">
-                    Masuk dengan akun Google yang sama di HP & laptop agar input data di satu perangkat langsung muncul otomatis di perangkat lainnya.
-                  </p>
-                </div>
-              )}
-
-              {syncErrorMsg && (
-                <p className="text-[11px] text-rose-300 font-semibold mt-2">
-                  {syncErrorMsg}
-                </p>
-              )}
-            </div>
           )}
         </div>
       </main>
