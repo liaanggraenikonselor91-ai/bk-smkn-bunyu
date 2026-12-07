@@ -17,9 +17,14 @@ import {
   WifiOff,
   UserCheck,
   Sparkles,
-  CalendarDays
+  CalendarDays,
+  Cloud,
+  LogIn,
+  LogOut
 } from 'lucide-react';
+import { User } from 'firebase/auth';
 import { ActiveTab } from '../types';
+import type { CloudSyncStatus } from '../App';
 
 interface SidebarProps {
   activeTab: ActiveTab;
@@ -32,6 +37,11 @@ interface SidebarProps {
   isOnline?: boolean;
   darkMode?: boolean;
   onToggleDarkMode?: () => void;
+  cloudUser?: User | null;
+  syncStatus?: CloudSyncStatus;
+  isSigningIn?: boolean;
+  onCloudSignIn?: () => void;
+  onCloudSignOut?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -44,7 +54,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onGoHome,
   isOnline = true,
   darkMode = true,
-  onToggleDarkMode
+  onToggleDarkMode,
+  cloudUser = null,
+  syncStatus = 'local',
+  isSigningIn = false,
+  onCloudSignIn,
+  onCloudSignOut
 }) => {
   const menuItems: { id: ActiveTab; label: string; icon: React.FC<{ className?: string }> }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -149,6 +164,45 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
 
             <div className="flex flex-col space-y-2 mb-4">
+              {onCloudSignIn && (
+                cloudUser ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloudSignOut?.();
+                      onCloseMobile();
+                    }}
+                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/40"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Cloud className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <div className="text-left min-w-0">
+                        <div className="truncate font-extrabold">
+                          {syncStatus === 'syncing' ? 'Menyinkronkan...' : 'Sinkron Cloud Aktif'}
+                        </div>
+                        <div className="text-[10px] opacity-80 truncate">{cloudUser.email}</div>
+                      </div>
+                    </div>
+                    <LogOut className="w-4 h-4 shrink-0" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloudSignIn();
+                      onCloseMobile();
+                    }}
+                    disabled={isSigningIn}
+                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/40"
+                  >
+                    <div className="flex items-center gap-3">
+                      <LogIn className="w-4 h-4 text-emerald-400" />
+                      <span>{isSigningIn ? 'Menghubungkan...' : 'Login Google (Sinkron HP/Laptop)'}</span>
+                    </div>
+                  </button>
+                )
+              )}
+
               {onOpenBackupModal && (
                 <button
                   onClick={() => {

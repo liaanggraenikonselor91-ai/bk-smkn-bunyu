@@ -849,3 +849,49 @@ export async function seedDemoTestData(): Promise<void> {
   for (const a of demoAgenda) await saveAgendaBK(a);
 }
 
+export type BKStoreName =
+  | 'siswa'
+  | 'absensi'
+  | 'konseling'
+  | 'jurnal'
+  | 'penilaian'
+  | 'tataTertib'
+  | 'kolaborasi'
+  | 'absensiIbadah'
+  | 'agendaBK';
+
+const LOCAL_STORAGE_KEY_MAP: Record<BKStoreName, string> = {
+  siswa: 'bk_siswa',
+  absensi: 'bk_absensi',
+  konseling: 'bk_konseling',
+  jurnal: 'bk_jurnal',
+  penilaian: 'bk_penilaian',
+  tataTertib: 'bk_tata_tertib',
+  kolaborasi: 'bk_kolaborasi',
+  absensiIbadah: 'bk_absensi_ibadah',
+  agendaBK: 'bk_agenda_bk',
+};
+
+export async function replaceStoreCache<K extends BKStoreName>(
+  storeName: K,
+  items: BKSchema[K]['value'][]
+): Promise<void> {
+  try {
+    const db = await getDB();
+    if (db.objectStoreNames.contains(storeName)) {
+      const tx = db.transaction(storeName, 'readwrite');
+      await tx.store.clear();
+      for (const item of items) {
+        await tx.store.put(item);
+      }
+      await tx.done;
+    }
+  } catch (err) {
+    console.warn(`IndexedDB replaceStoreCache error [${storeName}]:`, err);
+  }
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY_MAP[storeName], JSON.stringify(items));
+  } catch {
+    // ignore quota errors in localStorage fallback
+  }
+}

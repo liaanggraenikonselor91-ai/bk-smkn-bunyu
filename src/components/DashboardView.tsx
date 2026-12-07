@@ -51,7 +51,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Banner Welcome */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B1B47] via-[#102A6B] to-[#17388C] p-6 sm:p-8 text-white border border-amber-400/30 shadow-xl">
+      <div className="dashboard-welcome-banner relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B1B47] via-[#102A6B] to-[#17388C] p-6 sm:p-8 text-white border border-amber-400/30 shadow-xl">
         <div className="absolute -top-12 -right-12 w-64 h-64 bg-amber-400/10 rounded-full blur-2xl pointer-events-none"></div>
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
@@ -62,10 +62,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40 inline-block mb-1.5">
                 SMK NEGERI 1 BUNYU
               </span>
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight">
+              <h1 className="banner-welcome-title text-xl sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight">
                 Sistem Informasi BK Terpadu
               </h1>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">
+              <p className="banner-welcome-desc text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">
                 Selamat datang di Dashboard Layanan Bimbingan & Konseling SMK Negeri 1 Bunyu. Pengelolaan data terintegrasi & offline-ready.
               </p>
             </div>

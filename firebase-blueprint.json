@@ -1,0 +1,235 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated counselor account profile for cross-device sync.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email", "description": "Google account email" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "photoURL": { "type": "string", "description": "Profile avatar URL" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "Siswa": {
+      "title": "Siswa",
+      "description": "Student master record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nomor": { "type": "string" },
+        "nama": { "type": "string" },
+        "kelas": { "type": "string" },
+        "jurusan": { "type": "string" },
+        "jenisKelamin": { "type": "string", "enum": ["L", "P"] },
+        "noHp": { "type": "string" },
+        "namaWali": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nomor", "nama", "kelas", "jurusan", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Absensi": {
+      "title": "Absensi",
+      "description": "Daily student attendance record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "siswaId": { "type": "string" },
+        "namaSiswa": { "type": "string" },
+        "kelas": { "type": "string" },
+        "status": { "type": "string", "enum": ["Hadir", "Sakit", "Izin", "Alpha", "Terlambat"] },
+        "catatan": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tanggal", "siswaId", "namaSiswa", "kelas", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Konseling": {
+      "title": "Konseling",
+      "description": "Student counseling session record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "siswaId": { "type": "string" },
+        "namaSiswa": { "type": "string" },
+        "kelas": { "type": "string" },
+        "permasalahan": { "type": "string" },
+        "tindakLanjut": { "type": "string" },
+        "statusPenyelesaian": { "type": "string" },
+        "guruBK": { "type": "string" },
+        "fotoDokumentasi": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tanggal", "siswaId", "namaSiswa", "kelas", "permasalahan", "tindakLanjut", "statusPenyelesaian", "guruBK", "ownerId", "createdAt", "updatedAt"]
+    },
+    "JurnalHarian": {
+      "title": "JurnalHarian",
+      "description": "Counselor daily activity journal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "aktivitas": { "type": "string" },
+        "catatan": { "type": "string" },
+        "guruBK": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tanggal", "aktivitas", "catatan", "guruBK", "ownerId", "createdAt", "updatedAt"]
+    },
+    "PenilaianHarian": {
+      "title": "PenilaianHarian",
+      "description": "Student attitude and daily assessment record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "siswaId": { "type": "string" },
+        "namaSiswa": { "type": "string" },
+        "kelas": { "type": "string" },
+        "mataPelajaran": { "type": "string" },
+        "nilai": { "type": "number" },
+        "keterangan": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tanggal", "siswaId", "namaSiswa", "kelas", "mataPelajaran", "nilai", "keterangan", "ownerId", "createdAt", "updatedAt"]
+    },
+    "TataTertibDocument": {
+      "title": "TataTertibDocument",
+      "description": "Uploaded school rules document metadata and safe text/payload.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "fileName": { "type": "string" },
+        "fileData": { "type": "string" },
+        "uploadedAt": { "type": "string" },
+        "fileSizeFormatted": { "type": "string" },
+        "extractedText": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fileName", "fileData", "uploadedAt", "ownerId", "createdAt", "updatedAt"]
+    },
+    "KolaborasiGuru": {
+      "title": "KolaborasiGuru",
+      "description": "Teacher collaboration record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "siswaId": { "type": "string" },
+        "namaSiswa": { "type": "string" },
+        "kelas": { "type": "string" },
+        "mitraKolaborasi": { "type": "string" },
+        "namaRekanGuru": { "type": "string" },
+        "bentukKolaborasi": { "type": "string" },
+        "permasalahan": { "type": "string" },
+        "rencanaSolusi": { "type": "string" },
+        "statusPenyelesaian": { "type": "string", "enum": ["Dalam Proses", "Solusi Disepakati", "Selesai", "Tindak Lanjut"] },
+        "guruBK": { "type": "string" },
+        "fotoDokumentasi": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tanggal", "siswaId", "namaSiswa", "kelas", "mitraKolaborasi", "namaRekanGuru", "bentukKolaborasi", "permasalahan", "rencanaSolusi", "statusPenyelesaian", "guruBK", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AbsensiIbadah": {
+      "title": "AbsensiIbadah",
+      "description": "Student religious activity attendance.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "jenisIbadah": { "type": "string" },
+        "siswaId": { "type": "string" },
+        "namaSiswa": { "type": "string" },
+        "kelas": { "type": "string" },
+        "status": { "type": "string", "enum": ["Hadir", "Sakit", "Izin", "Alpha", "Terlambat"] },
+        "catatan": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tanggal", "jenisIbadah", "siswaId", "namaSiswa", "kelas", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AgendaBK": {
+      "title": "AgendaBK",
+      "description": "Counseling schedule and agenda.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "jam": { "type": "string" },
+        "kategori": { "type": "string" },
+        "siswaId": { "type": "string" },
+        "namaSiswa": { "type": "string" },
+        "kelas": { "type": "string" },
+        "keterangan": { "type": "string" },
+        "lokasi": { "type": "string" },
+        "status": { "type": "string", "enum": ["Rencana", "Terlaksana", "Dibatalkan", "Dijadwalkan Ulang"] },
+        "guruBK": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tanggal", "kategori", "keterangan", "status", "guruBK", "ownerId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document owned by authenticated user."
+    },
+    "/users/{userId}/siswa/{siswaId}": {
+      "schema": { "$ref": "#/entities/Siswa" },
+      "description": "User-scoped student master records."
+    },
+    "/users/{userId}/absensi/{absensiId}": {
+      "schema": { "$ref": "#/entities/Absensi" },
+      "description": "User-scoped daily attendance records."
+    },
+    "/users/{userId}/konseling/{konselingId}": {
+      "schema": { "$ref": "#/entities/Konseling" },
+      "description": "User-scoped counseling records."
+    },
+    "/users/{userId}/jurnal/{jurnalId}": {
+      "schema": { "$ref": "#/entities/JurnalHarian" },
+      "description": "User-scoped counselor journal entries."
+    },
+    "/users/{userId}/penilaian/{penilaianId}": {
+      "schema": { "$ref": "#/entities/PenilaianHarian" },
+      "description": "User-scoped student daily assessments."
+    },
+    "/users/{userId}/tataTertib/{docId}": {
+      "schema": { "$ref": "#/entities/TataTertibDocument" },
+      "description": "User-scoped school rule documents."
+    },
+    "/users/{userId}/kolaborasi/{kolaborasiId}": {
+      "schema": { "$ref": "#/entities/KolaborasiGuru" },
+      "description": "User-scoped teacher collaboration logs."
+    },
+    "/users/{userId}/absensiIbadah/{ibadahId}": {
+      "schema": { "$ref": "#/entities/AbsensiIbadah" },
+      "description": "User-scoped religious attendance logs."
+    },
+    "/users/{userId}/agendaBK/{agendaId}": {
+      "schema": { "$ref": "#/entities/AgendaBK" },
+      "description": "User-scoped BK schedule & agenda items."
+    }
+  }
+}

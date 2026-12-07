@@ -2,17 +2,20 @@ import React, { useState } from 'react';
 import { X, Database, Download, Upload, AlertTriangle, CheckCircle2, Trash2, Sparkles } from 'lucide-react';
 import { exportDatabaseJSON, importDatabaseJSON, clearAllDatabaseData, seedDemoTestData } from '../db/indexedDB';
 import { useConfirm } from '../context/ConfirmContext';
+import { clearCloudAllData, pushLocalDatabaseToCloud } from '../services/firestoreSync';
 
 interface BackupRestoreModalProps {
   isOpen: boolean;
   onClose: () => void;
   onRefreshData: () => void;
+  cloudUserUid?: string | null;
 }
 
 export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   isOpen,
   onClose,
-  onRefreshData
+  onRefreshData,
+  cloudUserUid
 }) => {
   const { confirmAction } = useConfirm();
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -69,7 +72,15 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         const parsedData = JSON.parse(content);
         const success = await importDatabaseJSON(parsedData);
         if (success) {
-          setStatusMsg({ type: 'success', text: 'Data berhasil dipulihkan (restore)!' });
+          if (cloudUserUid) {
+            await pushLocalDatabaseToCloud(cloudUserUid, parsedData, true);
+          }
+          setStatusMsg({
+            type: 'success',
+            text: cloudUserUid
+              ? 'Data berhasil dipulihkan & disinkronkan ke perangkat lain!'
+              : 'Data berhasil dipulihkan (restore)!'
+          });
           onRefreshData();
         } else {
           setStatusMsg({ type: 'error', text: 'Format file JSON tidak valid.' });
@@ -93,8 +104,16 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
 
     try {
       await clearAllDatabaseData();
+      if (cloudUserUid) {
+        await clearCloudAllData(cloudUserUid);
+      }
       onRefreshData();
-      setStatusMsg({ type: 'success', text: 'Seluruh data berhasil dikosongkan (format clean)!' });
+      setStatusMsg({
+        type: 'success',
+        text: cloudUserUid
+          ? 'Seluruh data lokal & cloud berhasil dikosongkan!'
+          : 'Seluruh data berhasil dikosongkan (format clean)!'
+      });
     } catch {
       setStatusMsg({ type: 'error', text: 'Gagal mengosongkan database.' });
     }
@@ -111,8 +130,17 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
 
     try {
       await seedDemoTestData();
+      if (cloudUserUid) {
+        const snapshotData = await exportDatabaseJSON();
+        await pushLocalDatabaseToCloud(cloudUserUid, snapshotData, true);
+      }
       onRefreshData();
-      setStatusMsg({ type: 'success', text: 'Data demo uji coba berhasil dimasukkan! Anda dapat menguji semua tombol sekarang.' });
+      setStatusMsg({
+        type: 'success',
+        text: cloudUserUid
+          ? 'Data demo berhasil dimasukkan & disinkronkan ke cloud!'
+          : 'Data demo uji coba berhasil dimasukkan! Anda dapat menguji semua tombol sekarang.'
+      });
     } catch {
       setStatusMsg({ type: 'error', text: 'Gagal memuat data demo.' });
     }

@@ -1,5 +1,7 @@
 import React from 'react';
-import { Download, ArrowRight, Wifi, WifiOff, CheckCircle2, RefreshCw, BellRing } from 'lucide-react';
+import { Download, ArrowRight, Wifi, WifiOff, CheckCircle2, RefreshCw, BellRing, Cloud, CloudOff, LogIn, LogOut } from 'lucide-react';
+import { User } from 'firebase/auth';
+import type { CloudSyncStatus } from '../App';
 
 interface LandingPageProps {
   onEnterApp: () => void;
@@ -11,6 +13,13 @@ interface LandingPageProps {
   isUpdatingApp: boolean;
   updateMessage: string | null;
   onCheckOrApplyUpdate: () => void;
+  cloudUser?: User | null;
+  authReady?: boolean;
+  syncStatus?: CloudSyncStatus;
+  isSigningIn?: boolean;
+  syncErrorMsg?: string | null;
+  onCloudSignIn?: () => void;
+  onCloudSignOut?: () => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
@@ -22,14 +31,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   isCheckingUpdate,
   isUpdatingApp,
   updateMessage,
-  onCheckOrApplyUpdate
+  onCheckOrApplyUpdate,
+  cloudUser = null,
+  authReady = false,
+  syncStatus = 'local',
+  isSigningIn = false,
+  syncErrorMsg = null,
+  onCloudSignIn,
+  onCloudSignOut,
 }) => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#071533] via-[#0B1B47] to-[#102A6B] text-slate-100 flex flex-col justify-between selection:bg-amber-400 selection:text-slate-900 relative overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-br from-emerald-800/75 via-emerald-600/65 to-teal-700/70 backdrop-blur-xl text-slate-100 flex flex-col justify-between selection:bg-amber-400 selection:text-slate-900 relative overflow-hidden">
       {/* Background ambient lighting effects */}
-      <div className="absolute -top-40 -left-40 w-[30rem] h-[30rem] bg-blue-600/20 rounded-full blur-[100px] pointer-events-none"></div>
-      <div className="absolute top-1/2 -right-40 w-[35rem] h-[35rem] bg-amber-500/10 rounded-full blur-[120px] pointer-events-none"></div>
-      <div className="absolute -bottom-40 left-1/3 w-[30rem] h-[30rem] bg-indigo-600/20 rounded-full blur-[100px] pointer-events-none"></div>
+      <div className="absolute -top-40 -left-40 w-[30rem] h-[30rem] bg-emerald-400/25 rounded-full blur-[100px] pointer-events-none"></div>
+      <div className="absolute top-1/2 -right-40 w-[35rem] h-[35rem] bg-teal-300/20 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="absolute -bottom-40 left-1/3 w-[30rem] h-[30rem] bg-emerald-500/20 rounded-full blur-[100px] pointer-events-none"></div>
 
       {/* HEADER */}
       <header className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 border-b border-slate-700/50 backdrop-blur-md bg-[#071533]/40">
@@ -57,8 +73,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="flex items-center gap-3">
             <div className={`hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border backdrop-blur-md ${
               isOnline
-                ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-                : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                ? 'landing-badge-online bg-emerald-950/40 border-emerald-300/40'
+                : 'landing-badge-offline bg-amber-950/45 border-amber-300/45'
             }`}>
               {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
               {isOnline ? 'Online Sync Active' : 'Offline Local Mode'}
@@ -78,8 +94,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* TENGAH HALAMAN (HERO) */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-4 sm:px-6 lg:px-8 py-12 max-w-4xl mx-auto">
         {/* Badge status */}
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white/10 border border-amber-400/40 text-amber-300 backdrop-blur-md shadow-lg mb-8 animate-bounce-slow">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+        <div className="landing-hero-status-badge inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-emerald-950/35 border border-emerald-200/40 backdrop-blur-md shadow-lg mb-8 animate-bounce-slow">
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-ping"></span>
           BK SMKN 1 Bunyu • Offline Ready
         </div>
 
@@ -116,6 +132,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </h1>
 
         <style>{`
+          .landing-badge-online {
+            color: #ecfdf5 !important;
+            text-shadow: 0 1px 2px rgba(2, 6, 23, 0.35);
+          }
+          .landing-badge-online svg {
+            color: #6ee7b7 !important;
+          }
+          .landing-badge-offline {
+            color: #fef3c7 !important;
+            text-shadow: 0 1px 2px rgba(2, 6, 23, 0.35);
+          }
+          .landing-badge-offline svg {
+            color: #fcd34d !important;
+          }
+          .landing-hero-status-badge {
+            color: #f0fdf4 !important;
+            text-shadow: 0 1px 2px rgba(2, 6, 23, 0.45);
+          }
           .hero-title-snow-3d {
             color: #FFFAFA !important;
             text-shadow:
@@ -251,6 +285,91 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <p className="text-xs font-medium text-emerald-300 mt-1">
               {updateMessage}
             </p>
+          )}
+
+          {/* Panel Sinkronisasi Cloud HP & Laptop */}
+          {authReady && onCloudSignIn && (
+            <div className="w-full mt-3 p-3.5 rounded-2xl bg-slate-950/60 border border-emerald-200/30 backdrop-blur-md shadow-xl text-left">
+              {cloudUser ? (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {cloudUser.photoURL ? (
+                      <img
+                        src={cloudUser.photoURL}
+                        alt={cloudUser.displayName || 'Akun Google'}
+                        className="w-9 h-9 rounded-full border border-emerald-300/60 shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-emerald-500/30 border border-emerald-300/60 flex items-center justify-center shrink-0">
+                        <Cloud className="w-4 h-4 text-emerald-200" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-extrabold text-white truncate">
+                          {cloudUser.displayName || 'Akun Google Terhubung'}
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          syncStatus === 'synced'
+                            ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/40'
+                            : syncStatus === 'syncing'
+                            ? 'bg-amber-500/30 text-amber-200 border border-amber-400/40'
+                            : 'bg-rose-500/30 text-rose-200 border border-rose-400/40'
+                        }`}>
+                          {syncStatus === 'synced'
+                            ? 'Sinkron Aktif'
+                            : syncStatus === 'syncing'
+                            ? 'Menyinkronkan...'
+                            : 'Tertunda'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-emerald-100/80 truncate">
+                        {cloudUser.email}
+                      </p>
+                    </div>
+                  </div>
+                  {onCloudSignOut && (
+                    <button
+                      type="button"
+                      onClick={onCloudSignOut}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 shrink-0 border border-slate-600/60"
+                      title="Putuskan Sinkronisasi Cloud"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Keluar</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-100">
+                      <CloudOff className="w-4 h-4 text-amber-300 shrink-0" />
+                      <span>Sinkronisasi HP & Laptop</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onCloudSignIn}
+                      disabled={isSigningIn}
+                      className="px-3 py-1.5 rounded-xl bg-white text-slate-900 hover:bg-emerald-50 text-xs font-extrabold shadow-md inline-flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-70 shrink-0"
+                    >
+                      <LogIn className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>{isSigningIn ? 'Menghubungkan...' : 'Login Google'}</span>
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-emerald-50/85 leading-relaxed">
+                    Masuk dengan akun Google yang sama di HP & laptop agar input data di satu perangkat langsung muncul otomatis di perangkat lainnya.
+                  </p>
+                </div>
+              )}
+
+              {syncErrorMsg && (
+                <p className="text-[11px] text-rose-300 font-semibold mt-2">
+                  {syncErrorMsg}
+                </p>
+              )}
+            </div>
           )}
         </div>
       </main>

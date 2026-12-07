@@ -64,7 +64,24 @@ import {
   exportDatabaseJSON
 } from './db/indexedDB';
 
+import { useRef } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { Unsubscribe } from 'firebase/firestore';
+import { auth } from './firebase';
+import {
+  ensureUserProfile,
+  pushLocalDatabaseToCloud,
+  saveCloudBatch,
+  saveCloudDoc,
+  deleteCloudDoc,
+  signInWithGooglePopup,
+  signOutCloud,
+  subscribeUserDatabase,
+  clearCloudMetaCache,
+} from './services/firestoreSync';
 import { exportMultiSheetDatabaseExcel, parseExcelFile } from './utils/excelUtils';
+
+export type CloudSyncStatus = 'local' | 'syncing' | 'synced' | 'error';
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
@@ -98,6 +115,14 @@ export default function App() {
   const [kolaborasiList, setKolaborasiList] = useState<KolaborasiGuru[]>([]);
   const [ibadahList, setIbadahList] = useState<AbsensiIbadah[]>([]);
   const [agendaBKList, setAgendaBKList] = useState<AgendaBK[]>([]);
+
+  // Firebase Auth & Real-time Cloud Sync State
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('local');
+  const [syncErrorMsg, setSyncErrorMsg] = useState<string | null>(null);
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const syncUnsubRef = useRef<Unsubscribe | null>(null);
 
   // PWA Update Notification Hook
   const {
@@ -165,6 +190,107 @@ export default function App() {
     init();
   }, [loadAllData]);
 
+  // Firebase Auth listener & Cross-Device Real-Time Sync
+  useEffect(() => {
+    let cancelled = false;
+    const unsubAuth = onAuthStateChanged(auth, async (user) => {
+      if (syncUnsubRef.current) {
+        syncUnsubRef.current();
+        syncUnsubRef.current = null;
+      }
+
+      setCloudUser(user);
+      setAuthReady(true);
+
+      if (!user) {
+        clearCloudMetaCache();
+        setSyncStatus('local');
+        setSyncErrorMsg(null);
+        return;
+      }
+
+      setSyncStatus('syncing');
+      setSyncErrorMsg(null);
+
+      try {
+        await ensureUserProfile(user);
+        const localSnapshot = await exportDatabaseJSON();
+        await pushLocalDatabaseToCloud(user.uid, localSnapshot, false);
+
+        if (cancelled || auth.currentUser?.uid !== user.uid) return;
+
+        syncUnsubRef.current = subscribeUserDatabase(
+          user.uid,
+          {
+            onSiswa: setSiswaList,
+            onAbsensi: setAbsensiList,
+            onKonseling: setKonselingList,
+            onJurnal: setJurnalList,
+            onPenilaian: setPenilaianList,
+            onTataTertib: setTataTertibList,
+            onKolaborasi: setKolaborasiList,
+            onAbsensiIbadah: setIbadahList,
+            onAgendaBK: setAgendaBKList,
+            onSyncActivity: () => {
+              setSyncStatus('synced');
+              setSyncErrorMsg(null);
+            },
+          },
+          () => {
+            setSyncStatus('error');
+            setSyncErrorMsg('Gangguan sinkronisasi sementara. Data tetap tersimpan lokal.');
+          }
+        );
+      } catch (err) {
+        if (!cancelled) {
+          setSyncStatus('error');
+          setSyncErrorMsg(
+            err instanceof Error ? 'Sinkronisasi cloud gagal sementara.' : 'Sinkronisasi tertunda.'
+          );
+        }
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubAuth();
+      if (syncUnsubRef.current) {
+        syncUnsubRef.current();
+        syncUnsubRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleCloudSignIn = async () => {
+    if (isSigningIn) return;
+    setIsSigningIn(true);
+    setSyncErrorMsg(null);
+    try {
+      await signInWithGooglePopup();
+    } catch (err: any) {
+      const code = err?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setSyncErrorMsg(null);
+      } else if (code === 'auth/popup-blocked') {
+        setSyncErrorMsg('Popup login diblokir browser. Izinkan popup untuk login Google.');
+      } else {
+        setSyncErrorMsg('Gagal login dengan Google. Pastikan internet aktif.');
+      }
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleCloudSignOut = async () => {
+    if (syncUnsubRef.current) {
+      syncUnsubRef.current();
+      syncUnsubRef.current = null;
+    }
+    await signOutCloud();
+    setSyncStatus('local');
+    setSyncErrorMsg(null);
+  };
+
   // Dark / Emerald-White Theme Class Handler
   useEffect(() => {
     if (darkMode) {
@@ -197,10 +323,17 @@ export default function App() {
 
     try {
       const parsed = await parseExcelFile(file);
-      if (parsed.siswa.length > 0) await saveSiswaBatch(parsed.siswa);
-      if (parsed.absensi.length > 0) await saveAbsensiBatch(parsed.absensi);
+      if (parsed.siswa.length > 0) {
+        await saveSiswaBatch(parsed.siswa);
+        if (cloudUser) void saveCloudBatch(cloudUser.uid, 'siswa', parsed.siswa);
+      }
+      if (parsed.absensi.length > 0) {
+        await saveAbsensiBatch(parsed.absensi);
+        if (cloudUser) void saveCloudBatch(cloudUser.uid, 'absensi', parsed.absensi);
+      }
       if (parsed.konseling.length > 0) {
         for (const k of parsed.konseling) await saveKonseling(k);
+        if (cloudUser) void saveCloudBatch(cloudUser.uid, 'konseling', parsed.konseling);
       }
       await loadAllData();
       alert(`Import berhasil! Diimpor ${parsed.siswa.length} data siswa dari file Excel.`);
@@ -231,12 +364,14 @@ export default function App() {
       return [item, ...prev];
     });
     await saveTataTertib(item);
+    if (cloudUser) void saveCloudDoc(cloudUser.uid, 'tataTertib', item);
     await loadAllData();
   };
 
   const handleDeleteTataTertib = async (id: string) => {
     setTataTertibList(prev => prev.filter(x => x.id !== id));
     await deleteTataTertib(id);
+    if (cloudUser) void deleteCloudDoc(cloudUser.uid, 'tataTertib', id);
     await loadAllData();
   };
 
@@ -244,35 +379,41 @@ export default function App() {
   const handleAddSiswa = async (item: Siswa) => {
     setSiswaList(prev => [...prev, item]);
     await saveSiswa(item);
+    if (cloudUser) void saveCloudDoc(cloudUser.uid, 'siswa', item);
     await loadAllData();
   };
 
   const handleSaveSiswaBatch = async (items: Siswa[]) => {
     await saveSiswaBatch(items);
+    if (cloudUser) void saveCloudBatch(cloudUser.uid, 'siswa', items);
     await loadAllData();
   };
 
   const handleUpdateSiswa = async (item: Siswa) => {
     setSiswaList(prev => prev.map(x => x.id === item.id ? item : x));
     await saveSiswa(item);
+    if (cloudUser) void saveCloudDoc(cloudUser.uid, 'siswa', item);
     await loadAllData();
   };
 
   const handleDeleteSiswa = async (id: string) => {
     setSiswaList(prev => prev.filter(x => x.id !== id));
     await deleteSiswa(id);
+    if (cloudUser) void deleteCloudDoc(cloudUser.uid, 'siswa', id);
     await loadAllData();
   };
 
   // Absensi Handlers
   const handleSaveAbsensiBatch = async (items: Absensi[]) => {
     await saveAbsensiBatch(items);
+    if (cloudUser) void saveCloudBatch(cloudUser.uid, 'absensi', items);
     await loadAllData();
   };
 
   const handleDeleteAbsensi = async (id: string) => {
     setAbsensiList(prev => prev.filter(x => x.id !== id));
     await deleteAbsensi(id);
+    if (cloudUser) void deleteCloudDoc(cloudUser.uid, 'absensi', id);
     await loadAllData();
   };
 
@@ -280,18 +421,21 @@ export default function App() {
   const handleAddKonseling = async (item: Konseling) => {
     setKonselingList(prev => [item, ...prev]);
     await saveKonseling(item);
+    if (cloudUser) void saveCloudDoc(cloudUser.uid, 'konseling', item);
     await loadAllData();
   };
 
   const handleUpdateKonseling = async (item: Konseling) => {
     setKonselingList(prev => prev.map(x => x.id === item.id ? item : x));
     await saveKonseling(item);
+    if (cloudUser) void saveCloudDoc(cloudUser.uid, 'konseling', item);
     await loadAllData();
   };
 
   const handleDeleteKonseling = async (id: string) => {
     setKonselingList(prev => prev.filter(x => x.id !== id));
     await deleteKonseling(id);
+    if (cloudUser) void deleteCloudDoc(cloudUser.uid, 'konseling', id);
     await loadAllData();
   };
 
@@ -299,18 +443,21 @@ export default function App() {
   const handleAddJurnal = async (item: JurnalHarian) => {
     setJurnalList(prev => [item, ...prev]);
     await saveJurnal(item);
+    if (cloudUser) void saveCloudDoc(cloudUser.uid, 'jurnal', item);
     await loadAllData();
   };
 
   const handleUpdateJurnal = async (item: JurnalHarian) => {
     setJurnalList(prev => prev.map(x => x.id === item.id ? item : x));
     await saveJurnal(item);
+    if (cloudUser) void saveCloudDoc(cloudUser.uid, 'jurnal', item);
     await loadAllData();
   };
 
   const handleDeleteJurnal = async (id: string) => {
     setJurnalList(prev => prev.filter(x => x.id !== id));
     await deleteJurnal(id);
+    if (cloudUser) void deleteCloudDoc(cloudUser.uid, 'jurnal', id);
     await loadAllData();
   };
 
@@ -318,18 +465,21 @@ export default function App() {
   const handleAddPenilaian = async (item: PenilaianHarian) => {
     setPenilaianList(prev => [item, ...prev]);
     await savePenilaian(item);
+    if (cloudUser) void saveCloudDoc(cloudUser.uid, 'penilaian', item);
     await loadAllData();
   };
 
   const handleUpdatePenilaian = async (item: PenilaianHarian) => {
     setPenilaianList(prev => prev.map(x => x.id === item.id ? item : x));
     await savePenilaian(item);
+    if (cloudUser) void saveCloudDoc(cloudUser.uid, 'penilaian', item);
     await loadAllData();
   };
 
   const handleDeletePenilaian = async (id: string) => {
     setPenilaianList(prev => prev.filter(x => x.id !== id));
     await deletePenilaian(id);
+    if (cloudUser) void deleteCloudDoc(cloudUser.uid, 'penilaian', id);
     await loadAllData();
   };
 
@@ -345,24 +495,28 @@ export default function App() {
       return [item, ...prev];
     });
     await saveKolaborasi(item);
+    if (cloudUser) void saveCloudDoc(cloudUser.uid, 'kolaborasi', item);
     await loadAllData();
   };
 
   const handleDeleteKolaborasi = async (id: string) => {
     setKolaborasiList(prev => prev.filter(x => x.id !== id));
     await deleteKolaborasi(id);
+    if (cloudUser) void deleteCloudDoc(cloudUser.uid, 'kolaborasi', id);
     await loadAllData();
   };
 
   // Absensi Ibadah Handlers
   const handleSaveIbadahBatch = async (items: AbsensiIbadah[]) => {
     await saveAbsensiIbadahBatch(items);
+    if (cloudUser) void saveCloudBatch(cloudUser.uid, 'absensiIbadah', items);
     await loadAllData();
   };
 
   const handleDeleteIbadah = async (id: string) => {
     setIbadahList(prev => prev.filter(x => x.id !== id));
     await deleteAbsensiIbadah(id);
+    if (cloudUser) void deleteCloudDoc(cloudUser.uid, 'absensiIbadah', id);
     await loadAllData();
   };
 
@@ -378,12 +532,14 @@ export default function App() {
       return [item, ...prev];
     });
     await saveAgendaBK(item);
+    if (cloudUser) void saveCloudDoc(cloudUser.uid, 'agendaBK', item);
     await loadAllData();
   };
 
   const handleDeleteAgendaBK = async (id: string) => {
     setAgendaBKList(prev => prev.filter(x => x.id !== id));
     await deleteAgendaBK(id);
+    if (cloudUser) void deleteCloudDoc(cloudUser.uid, 'agendaBK', id);
     await loadAllData();
   };
 
@@ -406,6 +562,13 @@ export default function App() {
           isUpdatingApp={isUpdatingApp}
           updateMessage={updateMessage}
           onCheckOrApplyUpdate={handleCheckOrApplyUpdate}
+          cloudUser={cloudUser}
+          authReady={authReady}
+          syncStatus={syncStatus}
+          isSigningIn={isSigningIn}
+          syncErrorMsg={syncErrorMsg}
+          onCloudSignIn={handleCloudSignIn}
+          onCloudSignOut={handleCloudSignOut}
         />
       ) : (
         <div className="flex flex-col min-h-screen">
@@ -423,6 +586,11 @@ export default function App() {
             hasUpdate={hasUpdate}
             isUpdatingApp={isUpdatingApp}
             onCheckOrApplyUpdate={handleCheckOrApplyUpdate}
+            cloudUser={cloudUser}
+            syncStatus={syncStatus}
+            isSigningIn={isSigningIn}
+            onCloudSignIn={handleCloudSignIn}
+            onCloudSignOut={handleCloudSignOut}
           />
 
           {/* Main Body */}
@@ -439,6 +607,11 @@ export default function App() {
               isOnline={isOnline}
               darkMode={darkMode}
               onToggleDarkMode={() => setDarkMode(!darkMode)}
+              cloudUser={cloudUser}
+              syncStatus={syncStatus}
+              isSigningIn={isSigningIn}
+              onCloudSignIn={handleCloudSignIn}
+              onCloudSignOut={handleCloudSignOut}
             />
 
             {/* Active Content View */}
@@ -572,6 +745,7 @@ export default function App() {
         isOpen={isBackupModalOpen}
         onClose={() => setIsBackupModalOpen(false)}
         onRefreshData={loadAllData}
+        cloudUserUid={cloudUser?.uid || null}
       />
 
       {/* Offline Status Floating Toast Indicator */}

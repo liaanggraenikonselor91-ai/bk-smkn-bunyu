@@ -1,6 +1,8 @@
 import React from 'react';
-import { Download, Database, Moon, Sun, Wifi, WifiOff, Menu, Home, RefreshCw } from 'lucide-react';
+import { Download, Database, Moon, Sun, Wifi, WifiOff, Menu, Home, RefreshCw, Cloud, LogIn, LogOut } from 'lucide-react';
+import { User } from 'firebase/auth';
 import { ActiveTab } from '../types';
+import type { CloudSyncStatus } from '../App';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -15,6 +17,11 @@ interface HeaderProps {
   hasUpdate?: boolean;
   isUpdatingApp?: boolean;
   onCheckOrApplyUpdate?: () => void;
+  cloudUser?: User | null;
+  syncStatus?: CloudSyncStatus;
+  isSigningIn?: boolean;
+  onCloudSignIn?: () => void;
+  onCloudSignOut?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -29,7 +36,12 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleMobileMenu,
   hasUpdate = false,
   isUpdatingApp = false,
-  onCheckOrApplyUpdate
+  onCheckOrApplyUpdate,
+  cloudUser = null,
+  syncStatus = 'local',
+  isSigningIn = false,
+  onCloudSignIn,
+  onCloudSignOut
 }) => {
   return (
     <header className="sticky top-0 z-40 w-full bg-[#071533]/90 backdrop-blur-md border-b border-slate-800 px-4 sm:px-6 py-3.5 transition-colors">
@@ -96,10 +108,48 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
+          {/* Cloud Sync / Google Account Button */}
+          {onCloudSignIn && (
+            cloudUser ? (
+              <button
+                type="button"
+                onClick={onCloudSignOut}
+                className="header-action-btn header-sync-btn px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 text-xs font-bold transition-all flex items-center gap-1.5"
+                title={`Tersinkron ke ${cloudUser.email} — Klik untuk keluar`}
+              >
+                {cloudUser.photoURL ? (
+                  <img
+                    src={cloudUser.photoURL}
+                    alt={cloudUser.displayName || 'Akun'}
+                    className="w-4 h-4 rounded-full shrink-0"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <Cloud className="w-4 h-4 text-emerald-300" />
+                )}
+                <span className="hidden lg:inline">
+                  {syncStatus === 'syncing' ? 'Sync...' : syncStatus === 'error' ? 'Sync Error' : 'Sinkron Aktif'}
+                </span>
+                <LogOut className="w-3.5 h-3.5 hidden sm:inline opacity-80" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onCloudSignIn}
+                disabled={isSigningIn}
+                className="header-action-btn header-sync-btn px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition-all flex items-center gap-1.5 disabled:opacity-70"
+                title="Login Google untuk sinkronisasi otomatis HP & Laptop"
+              >
+                <LogIn className="w-4 h-4" />
+                <span className="hidden md:inline">{isSigningIn ? 'Menghubungkan...' : 'Sinkron HP/Laptop'}</span>
+              </button>
+            )
+          )}
+
           {/* Backup Restore Button */}
           <button
             onClick={onOpenBackupModal}
-            className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-amber-300 border border-slate-700/60 text-xs font-bold transition-all flex items-center gap-1.5"
+            className="header-action-btn header-backup-btn p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-amber-300 border border-slate-700/60 text-xs font-bold transition-all flex items-center gap-1.5"
             title="Backup & Restore Database JSON"
           >
             <Database className="w-4 h-4" />
@@ -109,7 +159,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Theme Mode Toggle (Navy Gelap / Hijau Putih Gradien) */}
           <button
             onClick={onToggleDarkMode}
-            className="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
+            className="header-action-btn header-theme-btn px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
             title="Ganti Mode Tema Tampilan (Navy Gelap / Smooth Hijau Putih)"
           >
             {darkMode ? (
@@ -137,7 +187,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Landing Page Home Link */}
           <button
             onClick={onGoHome}
-            className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition-all hidden sm:flex items-center gap-1"
+            className="header-action-btn header-home-btn p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition-all hidden sm:flex items-center gap-1"
             title="Halaman Depan (Landing)"
           >
             <Home className="w-4 h-4 text-amber-300" />

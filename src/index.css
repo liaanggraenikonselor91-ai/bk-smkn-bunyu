@@ -234,6 +234,38 @@ html.theme-emerald-white .quick-module-btn .quick-module-icon.text-teal-400 {
   color: #0f766e !important;
 }
 
+/* Dashboard Welcome Banner Text in Smooth Emerald White Mode */
+html.theme-emerald-white .dashboard-welcome-banner .banner-welcome-title,
+html.theme-emerald-white .dashboard-welcome-banner .banner-welcome-desc {
+  color: #ffffff !important;
+}
+
+/* Header Action Buttons (Backup DB, Theme Toggle, Home) in Smooth Emerald White Mode */
+html.theme-emerald-white header .header-action-btn {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(167, 243, 208, 0.38) !important;
+  color: #ffffff !important;
+}
+
+html.theme-emerald-white header .header-action-btn:hover {
+  background-color: rgba(255, 255, 255, 0.24) !important;
+  border-color: rgba(209, 250, 229, 0.65) !important;
+}
+
+html.theme-emerald-white header .header-action-btn span {
+  color: #ffffff !important;
+}
+
+html.theme-emerald-white header .header-backup-btn svg,
+html.theme-emerald-white header .header-theme-btn svg {
+  color: #fde68a !important;
+}
+
+html.theme-emerald-white header .header-home-btn svg,
+html.theme-emerald-white header .header-sync-btn svg {
+  color: #ffffff !important;
+}
+
 /* =========================================================
    MOBILE TOUCH RESPONSIVENESS & PERFORMANCE ENHANCEMENTS
    ========================================================= */
